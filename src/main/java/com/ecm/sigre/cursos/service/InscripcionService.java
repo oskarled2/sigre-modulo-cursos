@@ -7,10 +7,12 @@ import com.ecm.sigre.cursos.model.CursoEvento;
 import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.model.Inscripcion;
+import com.ecm.sigre.cursos.model.ReglasTsa;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.usuarios.model.Rol;
 import com.ecm.sigre.usuarios.model.Usuario;
+import com.ecm.sigre.usuarios.repository.AfiliacionArlRepository;
 import com.ecm.sigre.usuarios.repository.UsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -39,6 +41,7 @@ public class InscripcionService {
     private final InscripcionRepository inscripcionRepositorio;
     private final CursoEventoRepository cursoRepositorio;
     private final UsuarioRepository usuarioRepositorio;
+    private final AfiliacionArlRepository afiliacionRepositorio;
 
     /**
      * Crea el servicio con sus repositorios (inyeccion de dependencias por constructor).
@@ -46,13 +49,16 @@ public class InscripcionService {
      * @param inscripcionRepositorio repositorio de inscripciones
      * @param cursoRepositorio       repositorio de cursos
      * @param usuarioRepositorio     repositorio de usuarios
+     * @param afiliacionRepositorio  repositorio de afiliaciones a ARL
      */
     public InscripcionService(InscripcionRepository inscripcionRepositorio,
                               CursoEventoRepository cursoRepositorio,
-                              UsuarioRepository usuarioRepositorio) {
+                              UsuarioRepository usuarioRepositorio,
+                              AfiliacionArlRepository afiliacionRepositorio) {
         this.inscripcionRepositorio = inscripcionRepositorio;
         this.cursoRepositorio = cursoRepositorio;
         this.usuarioRepositorio = usuarioRepositorio;
+        this.afiliacionRepositorio = afiliacionRepositorio;
     }
 
     /**
@@ -65,7 +71,7 @@ public class InscripcionService {
      * @return la inscripcion registrada
      * @throws RecursoNoEncontradoException si el curso o el usuario no existen
      * @throws ReglaNegocioException        si el curso no admite inscripciones, el usuario no puede inscribirse,
-     *                                      ya esta inscrito o no hay cupos
+     *                                      ya esta inscrito, no hay cupos o la ARL no cumple (422)
      */
     @Transactional
     public InscripcionResponse inscribir(Long idCurso, Long idUsuario) {
@@ -96,6 +102,12 @@ public class InscripcionService {
             throw new ReglaNegocioException(HttpStatus.CONFLICT,
                     "No hay cupos disponibles: el curso alcanzo su aforo maximo");
         }
+        // RF-01: los cursos de alturas exigen ARL nivel V que cubra todas las fechas del curso
+        ReglasTsa.motivoRechazoArl(afiliacionRepositorio.findFirstByUsuarioIdOrderByFechaFinCoberturaDesc(idUsuario),
+                        curso)
+                .ifPresent(motivo -> {
+                    throw new ReglaNegocioException(HttpStatus.UNPROCESSABLE_ENTITY, motivo);
+                });
 
         inscripcion.setUsuario(usuario);
         inscripcion.setCursoEvento(curso);

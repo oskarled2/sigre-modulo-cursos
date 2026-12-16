@@ -88,3 +88,31 @@ Content-Type: application/json
   "cupoMaximo": 0,
   "idInstructor": 1
 }
+
+### ---------------------------------------------------------------
+### Version 1.1.0: ARL, asistencia con QR, notas y certificados
+### ---------------------------------------------------------------
+
+### ARL de Juan (nivel V, vence en 10 dias)
+GET http://localhost:8080/api/usuarios/4/arl
+
+### Luis tiene ARL nivel IV: responde 422
+POST http://localhost:8080/api/cursos/2/inscripciones
+Content-Type: application/json
+
+{ "idUsuario": 5 }
+
+### Asistencia de Juan en el curso en curso (inscripcion 2)
+POST http://localhost:8080/api/asistencias
+Content-Type: application/json
+
+{ "codigoQr": "SIGRE-INS-2-4" }
+
+### Notas de Juan: aprueba y se emite el certificado
+POST http://localhost:8080/api/inscripciones/2/evaluacion
+Content-Type: application/json
+
+{ "notaTeorica": 9, "notaPractica": 8 }
+
+### Verificacion publica del certificado de ejemplo
+GET http://localhost:8080/api/certificados/CERT-TSA-2026-000892/verificacion

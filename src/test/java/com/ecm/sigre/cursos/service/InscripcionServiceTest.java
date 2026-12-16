@@ -18,6 +18,8 @@ import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.usuarios.model.Rol;
 import com.ecm.sigre.usuarios.model.TipoDocumento;
 import com.ecm.sigre.usuarios.model.Usuario;
+import com.ecm.sigre.usuarios.model.AfiliacionArl;
+import com.ecm.sigre.usuarios.repository.AfiliacionArlRepository;
 import com.ecm.sigre.usuarios.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +48,9 @@ class InscripcionServiceTest {
     @Mock
     private UsuarioRepository usuarioRepositorio;
 
+    @Mock
+    private AfiliacionArlRepository afiliacionRepositorio;
+
     @InjectMocks
     private InscripcionService servicio;
 
@@ -70,6 +75,13 @@ class InscripcionServiceTest {
         return usuario;
     }
 
+    /** Afiliacion de la usuaria 3 con el nivel indicado que cubre todo el curso. */
+    private void conArl(Usuario usuario, CursoEvento curso, String nivel) {
+        AfiliacionArl arl = new AfiliacionArl(usuario, "ARL SURA", nivel,
+                curso.getFechaInicio().toLocalDate().minusMonths(1), curso.getFechaFin().toLocalDate().plusMonths(1));
+        when(afiliacionRepositorio.findFirstByUsuarioIdOrderByFechaFinCoberturaDesc(3L)).thenReturn(Optional.of(arl));
+    }
+
     /** Construye una inscripcion existente con id 7. */
     private Inscripcion construirInscripcion(Usuario usuario, CursoEvento curso, EstadoInscripcion estado) {
         Inscripcion inscripcion = new Inscripcion();
@@ -91,6 +103,7 @@ class InscripcionServiceTest {
                 .thenReturn(2L);
         when(inscripcionRepositorio.save(any(Inscripcion.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
+        conArl(usuario, curso, "V");
         InscripcionResponse respuesta = servicio.inscribir(10L, 3L);
 
         assertEquals(EstadoInscripcion.PENDIENTE, respuesta.estado());
@@ -139,6 +152,7 @@ class InscripcionServiceTest {
                 .thenReturn(1L);
         when(inscripcionRepositorio.save(any(Inscripcion.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
+        conArl(usuario, curso, "V");
         InscripcionResponse respuesta = servicio.inscribir(10L, 3L);
 
         assertEquals(EstadoInscripcion.PENDIENTE, respuesta.estado());
@@ -168,6 +182,36 @@ class InscripcionServiceTest {
         when(cursoRepositorio.buscarPorIdConBloqueo(99L)).thenReturn(Optional.empty());
 
         assertThrows(RecursoNoEncontradoException.class, () -> servicio.inscribir(99L, 3L));
+    }
+
+    @Test
+    void inscribirDebeRechazarArlDeNivelIv() {
+        CursoEvento curso = construirCurso(15, LocalDateTime.now().plusDays(10));
+        Usuario usuario = construirUsuario(Rol.ASISTENTE);
+        when(cursoRepositorio.buscarPorIdConBloqueo(10L)).thenReturn(Optional.of(curso));
+        when(usuarioRepositorio.findById(3L)).thenReturn(Optional.of(usuario));
+        when(inscripcionRepositorio.findByUsuarioIdAndCursoEventoId(3L, 10L)).thenReturn(Optional.empty());
+        when(inscripcionRepositorio.countByCursoEventoIdAndEstadoNot(10L, EstadoInscripcion.CANCELADO)).thenReturn(0L);
+        conArl(usuario, curso, "IV");
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class, () -> servicio.inscribir(10L, 3L));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.getEstado());
+        verify(inscripcionRepositorio, never()).save(any());
+    }
+
+    @Test
+    void inscribirDebeRechazarAQuienNoTieneArl() {
+        CursoEvento curso = construirCurso(15, LocalDateTime.now().plusDays(10));
+        when(cursoRepositorio.buscarPorIdConBloqueo(10L)).thenReturn(Optional.of(curso));
+        when(usuarioRepositorio.findById(3L)).thenReturn(Optional.of(construirUsuario(Rol.ASISTENTE)));
+        when(inscripcionRepositorio.findByUsuarioIdAndCursoEventoId(3L, 10L)).thenReturn(Optional.empty());
+        when(inscripcionRepositorio.countByCursoEventoIdAndEstadoNot(10L, EstadoInscripcion.CANCELADO)).thenReturn(0L);
+        when(afiliacionRepositorio.findFirstByUsuarioIdOrderByFechaFinCoberturaDesc(3L)).thenReturn(Optional.empty());
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class, () -> servicio.inscribir(10L, 3L));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.getEstado());
     }
 
     @Test
