@@ -1,6 +1,8 @@
 package com.ecm.sigre.cursos.dto;
 
 import jakarta.validation.constraints.Future;
+import com.ecm.sigre.cursos.model.ReglasTsa;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -41,6 +43,7 @@ public record CursoEventoRequest(
 
         @NotNull(message = "El cupo maximo es obligatorio")
         @Min(value = 1, message = "El cupo maximo debe ser un entero mayor que cero")
+        @Max(value = ReglasTsa.AFORO_MAXIMO_PISTA, message = "El cupo maximo por pista es de 15 personas (RF-02)")
         Integer cupoMaximo,
 
         @NotNull(message = "El instructor es obligatorio")

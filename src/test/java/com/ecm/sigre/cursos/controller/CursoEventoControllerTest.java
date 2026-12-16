@@ -70,10 +70,22 @@ class CursoEventoControllerTest {
         mockMvc.perform(post(RUTA_BASE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                construirSolicitud(LocalDateTime.now().plusDays(10), 20))))
+                                construirSolicitud(LocalDateTime.now().plusDays(10), 15))))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", Matchers.containsString("/api/cursos/10")))
                 .andExpect(jsonPath("$.aforoDisponible").value(15));
+    }
+
+    @Test
+    void postConMasDe15PersonasPorPistaDebeResponder400() throws Exception {
+        mockMvc.perform(post(RUTA_BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                construirSolicitud(LocalDateTime.now().plusDays(10), 16))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.cupoMaximo").value("El cupo maximo por pista es de 15 personas (RF-02)"));
+
+        verify(servicio, never()).crear(any(CursoEventoRequest.class));
     }
 
     @Test
@@ -93,7 +105,7 @@ class CursoEventoControllerTest {
         mockMvc.perform(post(RUTA_BASE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                construirSolicitud(LocalDateTime.now().minusDays(1), 20))))
+                                construirSolicitud(LocalDateTime.now().minusDays(1), 15))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.fechaInicio").exists());
     }

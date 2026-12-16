@@ -41,7 +41,7 @@ class InscripcionControllerTest {
     private InscripcionResponse construirRespuesta(EstadoInscripcion estado) {
         return new InscripcionResponse(7L, 3L, "Maria Perez", "maria.perez@correo.com", 10L,
                 "Trabajo en Alturas", "Pista de entrenamiento", LocalDateTime.now().plusDays(10),
-                LocalDateTime.now(), estado);
+                LocalDateTime.now(), estado, null, null, null, null, null);
     }
 
     @Test

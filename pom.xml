@@ -14,7 +14,7 @@
 
     <groupId>com.ecm.sigre</groupId>
     <artifactId>sigre-modulo-cursos</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>sigre-modulo-cursos</name>
     <description>SIGRE - Modulo de cursos/eventos e inscripciones con control de aforo (backend Spring Boot)</description>
 

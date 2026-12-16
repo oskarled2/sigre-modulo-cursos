@@ -119,6 +119,10 @@ mvn test
 | GET | `/api/cursos/{idCurso}/inscripciones` | Ver los asistentes inscritos (RF-05) | 200, 404 |
 | GET | `/api/usuarios/{idUsuario}/inscripciones` | Ver mis inscripciones (HU-11) | 200, 404 |
 | PATCH | `/api/inscripciones/{id}/cancelar` | Cancelar una inscripción y liberar el cupo (HU-10) | 200, 404, 409 |
+| GET | `/api/usuarios/{idUsuario}/arl` | Afiliación a ARL del usuario (RF-01) | 200, 404 |
+| POST | `/api/asistencias` | Registrar asistencia con el código QR `SIGRE-INS-{idInscripcion}-{idUsuario}` (RF-03) | 200, 400, 404, 409 |
+| POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
+| GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404 |
 
 Ejemplo de cuerpo para crear o editar un curso:
 
@@ -129,7 +133,7 @@ Ejemplo de cuerpo para crear o editar un curso:
   "fechaInicio": "2027-03-01T08:00:00",
   "fechaFin": "2027-03-05T17:00:00",
   "lugar": "Pista de entrenamiento E.C.M.",
-  "cupoMaximo": 20,
+  "cupoMaximo": 15,
   "idInstructor": 1
 }
 ```
@@ -144,11 +148,16 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 - **Buscar:** filtros opcionales por nombre, lugar, rango de fechas y estado; cada resultado incluye el cupo disponible (HU-08).
 - **Inscribirse:** solo usuarios activos con rol ASISTENTE; el curso debe estar programado y no haber iniciado; no se permite inscribirse dos veces (una inscripción cancelada se reactiva); y se verifica el aforo bajo **bloqueo pesimista** de la fila del curso (`PESSIMISTIC_WRITE`, equivalente a `SELECT ... FOR UPDATE`), de modo que las solicitudes simultáneas no superen el cupo (HU-09).
 - **Cancelar inscripción:** solo hasta 24 horas antes del inicio; el cupo se libera (HU-10).
+- **ARL (RF-01):** en los cursos de alturas, la ARL debe ser nivel V y cubrir todas las fechas del curso; si no, responde 422 con el motivo (nivel IV, cobertura vencida o sin ARL).
+- **Aforo por pista (RF-02):** el cupo máximo es de 15 personas.
+- **Asistencia con QR (RF-03):** solo mientras el curso está en curso y una sola vez por inscripción.
+- **Evaluación:** notas de 0 a 10; nota definitiva = (teórica + práctica) / 2; aprueba con 7,0 o más; no se califica sin asistencia (422) ni dos veces (409).
+- **Certificados:** número consecutivo `CERT-TSA-AAAA-000000`, vigencia de 18 meses (12 el reentrenamiento) y hash SHA-256 de los datos certificados. Si alguien cambia un dato en la base de datos, la verificación lo marca como alterado. El formato firmado es el mismo del frontend (`contenidoFirmado`).
 - **Errores:** respuestas con formato `ProblemDetail` (RFC 7807), sin trazas internas del servidor.
 
 ### Alcance y trabajo posterior
 
-Este módulo no incluye, por pertenecer a otros módulos del backlog: registro y login con JWT/2FA (HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16), certificados (HU-17 en adelante), asistencia con QR ni el frontend en React (AA4). Mientras el módulo de autenticación no exista, el asistente se identifica en la inscripción con su `idUsuario`; después se tomará del token JWT.
+Este módulo no incluye, por pertenecer a otros módulos del backlog: registro y login con JWT/2FA (HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni el diseño del certificado en PDF. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. Mientras el módulo de autenticación no exista, el asistente se identifica en la inscripción con su `idUsuario`; después se tomará del token JWT.
 
 ## 7. Estándares de codificación aplicados
 
