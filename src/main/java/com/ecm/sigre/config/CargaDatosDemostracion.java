@@ -80,7 +80,7 @@ public class CargaDatosDemostracion implements ApplicationRunner {
         }
         String hash = new BCryptPasswordEncoder().encode(CLAVE_DEMO);
 
-        usuarioRepositorio.save(new Usuario(TipoDocumento.CC, "1000000001", "Laura", "Mendoza",
+        usuarioRepositorio.save(new Usuario(TipoDocumento.CC, "1000000001", "Elkin", "Caicedo Martelo",
                 "admin@ecm.com", hash, buscarRol("ADMIN")));
 
         Usuario usuarioInstructor = usuarioRepositorio.save(new Usuario(TipoDocumento.CC, "1000000002",
