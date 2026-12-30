@@ -113,7 +113,7 @@ public class CertificacionService {
      */
     @Transactional
     public InscripcionResponse calificar(Long idInscripcion, BigDecimal teorica, BigDecimal practica) {
-        Inscripcion inscripcion = inscripcionRepositorio.findById(idInscripcion)
+        Inscripcion inscripcion = inscripcionRepositorio.buscarPorIdConBloqueo(idInscripcion)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe una inscripcion con id " + idInscripcion));
         if (inscripcion.getAsistencia() == null) {

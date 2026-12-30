@@ -18,6 +18,7 @@ import jakarta.persistence.UniqueConstraint;
 import com.ecm.sigre.certificacion.model.Certificado;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -101,6 +102,13 @@ public class Inscripcion {
      */
     public void registrarAsistencia(LocalDateTime momento) {
         this.asistencia = momento;
+    }
+
+    /** Anula la asistencia de ese dia si todavia no tiene notas. */
+    public void anularAsistencia(LocalDate dia) {
+        if (asistencia != null && notaDefinitiva == null && asistencia.toLocalDate().equals(dia)) {
+            this.asistencia = null;
+        }
     }
 
     /**

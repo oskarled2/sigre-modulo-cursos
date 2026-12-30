@@ -88,7 +88,7 @@ public class FichaController {
     @DeleteMapping("/inscripciones/{id}/ficha/salud")
     @PreAuthorize(DUENO_O_ADMINISTRATIVO)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void eliminarSalud(@PathVariable("id") Long id, Authentication sesion) {
-        servicio.eliminarSalud(id, Permisos.idUsuario(sesion));
+    public void eliminarSalud(@PathVariable("id") Long id) {
+        servicio.eliminarSalud(id);
     }
 }

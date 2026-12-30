@@ -130,7 +130,7 @@ class CertificacionServiceTest {
 
     @Test
     void calificarDebeExigirAsistencia() {
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
         ReglaNegocioException e = assertThrows(ReglaNegocioException.class,
                 () -> servicio.calificar(7L, BigDecimal.valueOf(8), BigDecimal.valueOf(8)));
@@ -141,7 +141,7 @@ class CertificacionServiceTest {
     @Test
     void calificarConNotaAprobatoriaDebeEmitirCertificadoFirmado() {
         inscripcion.registrarAsistencia(LocalDateTime.now(RELOJ));
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         when(certificadoRepositorio.count()).thenReturn(1L);
         when(certificadoRepositorio.save(any(Certificado.class))).thenAnswer(i -> i.getArgument(0));
         guardarDevuelveLoMismo();
@@ -159,7 +159,7 @@ class CertificacionServiceTest {
     @Test
     void calificarConNotaMenorASieteNoDebeEmitirCertificado() {
         inscripcion.registrarAsistencia(LocalDateTime.now(RELOJ));
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         guardarDevuelveLoMismo();
 
         InscripcionResponse r = servicio.calificar(7L, BigDecimal.valueOf(6), BigDecimal.valueOf(7));

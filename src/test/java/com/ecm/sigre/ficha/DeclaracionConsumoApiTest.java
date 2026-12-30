@@ -117,11 +117,43 @@ class DeclaracionConsumoApiTest {
     }
 
     @Test
-    void laAdministracionDebePoderRecibirAQuienNoUsaLaAplicacionYBorrarSusDatos() throws Exception {
+    void laAdministracionDebePoderRecibirAQuienNoUsaLaAplicacion() throws Exception {
+        leerQr(ADMIN).andExpect(status().isOk());
+    }
+
+    @Test
+    void borrarLosDatosNoDebeQuitarElBloqueoTampocoALaAdministracion() throws Exception {
         autorizarSalud();
         declarar(true, false, MARIA).andExpect(status().isOk());
-        mvc.perform(delete(SALUD).with(ADMIN)).andExpect(status().isNoContent());
-        leerQr(ADMIN).andExpect(status().isOk());
+        mvc.perform(delete(SALUD).with(ADMIN)).andExpect(status().isConflict());
+        leerQr(ADMIN).andExpect(status().isConflict());
+    }
+
+    @Test
+    void declararConsumoDespuesDeIngresarDebeAnularLaAsistencia() throws Exception {
+        autorizarSalud();
+        declarar(false, false, MARIA).andExpect(status().isOk());
+        leerQr(INSTRUCTOR).andExpect(status().isOk());
+        declarar(true, false, MARIA).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios/3/inscripciones").with(MARIA))
+                .andExpect(jsonPath("$[?(@.id == 1 && @.asistencia == null)]").isNotEmpty());
+        enviar(post("/api/inscripciones/1/evaluacion"), "{\"notaTeorica\":9,\"notaPractica\":9}", INSTRUCTOR)
+                .andExpect(status().isUnprocessableEntity());
+        // Si fue un error, administracion la corrige y se registra de nuevo
+        declarar(false, false, ADMIN).andExpect(status().isOk());
+        leerQr(INSTRUCTOR).andExpect(status().isOk());
+    }
+
+    @Test
+    void conNotasRegistradasNoDebeAnularLaAsistencia() throws Exception {
+        autorizarSalud();
+        declarar(false, false, MARIA).andExpect(status().isOk());
+        leerQr(INSTRUCTOR).andExpect(status().isOk());
+        enviar(post("/api/inscripciones/1/evaluacion"), "{\"notaTeorica\":9,\"notaPractica\":9}", INSTRUCTOR)
+                .andExpect(status().isOk());
+        declarar(true, false, MARIA).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios/3/inscripciones").with(MARIA))
+                .andExpect(jsonPath("$[?(@.id == 1 && @.asistencia != null)]").isNotEmpty());
     }
 
     @Test

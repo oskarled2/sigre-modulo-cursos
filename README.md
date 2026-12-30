@@ -172,7 +172,7 @@ mvn test
 | GET | `/api/autorizacion-salud` | Texto y versión de la autorización que se debe mostrar |
 | GET, PUT | `/api/inscripciones/{id}/ficha/salud` | Datos de salud; exige `autoriza: true` y la versión vigente del texto. Si el personal transcribe un formato en papel, también `fechaFirma`. Corregir datos ya autorizados conserva la autorización original |
 | PUT | `/api/inscripciones/{id}/ficha/salud/consumo` | Declaración del día: `alcohol` y `sustancias` en las últimas 24 horas (409 si el participante ya declaró consumo) |
-| DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha (409 si el participante declaró consumo hace menos de 24 horas) |
+| DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha (409 si declaró consumo hace menos de 24 horas) |
 
 Los datos de salud se guardan cifrados con AES-256-GCM. La llave se genera **una sola vez** con `openssl rand -base64 32` y se define en `SIGRE_SALUD_LLAVE`:
 
@@ -210,9 +210,10 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 - **ARL (RF-01):** en los cursos de alturas, la ARL debe ser nivel V y cubrir todas las fechas del curso; si no, responde 422 con el motivo (nivel IV, cobertura vencida o sin ARL).
 - **Aforo por pista (RF-02):** el cupo máximo es de 15 personas.
 - **Asistencia con QR (RF-03):** solo mientras el curso está en curso y una sola vez por inscripción.
-- **Declaración de consumo:** quien declara haber consumido alcohol o sustancias no se admite en la capacitación durante 24 horas. Declarar que no hubo consumo solo sirve para ese mismo día. El instructor no puede registrar la asistencia sin la declaración del día y recibe el mismo mensaje en los dos casos (409), sin saber el motivo. Solo la administración corrige una declaración de consumo o recibe a quien no usa la aplicación.
+- **Declaración de consumo:** quien declara haber consumido alcohol o sustancias no se admite en la capacitación durante 24 horas. Declarar que no hubo consumo solo sirve para ese mismo día. El instructor no puede registrar la asistencia sin la declaración del día y recibe el mismo mensaje en los dos casos (409), sin saber el motivo. Si alguien declara consumo después de ingresar, se anula su asistencia de ese día, salvo que ya tenga notas. Solo la administración corrige una declaración de consumo o recibe a quien no usa la aplicación.
 - **Evaluación:** notas de 0 a 10; nota definitiva = (teórica + práctica) / 2; aprueba con 7,0 o más; no se califica sin asistencia (422) ni dos veces (409).
 - **Certificados:** número consecutivo `CERT-TSA-AAAA-000000`, vigencia de 18 meses (12 el reentrenamiento) y hash SHA-256 de los datos certificados. Si alguien cambia un dato en la base de datos, la verificación lo marca como alterado. El formato firmado es el mismo del frontend (`contenidoFirmado`).
+- **Hora:** la aplicación usa siempre la hora de Colombia, aunque el servidor esté en otra zona.
 - **Errores:** respuestas con formato `ProblemDetail` (RFC 7807), sin trazas internas del servidor.
 
 ### Alcance y trabajo posterior

@@ -100,7 +100,8 @@ public class FichaService {
 
     /**
      * Registra si consumio alcohol o sustancias en las ultimas 24 horas. Quien declaro consumo no puede cambiar su
-     * respuesta para ingresar: solo la corrige el personal.
+     * respuesta para ingresar: solo la corrige el personal. Si declara consumo despues de ingresar, se anula la
+     * asistencia de ese dia para que el personal lo revise.
      */
     @Transactional
     public SaludResponse declararConsumo(Long idInscripcion, ConsumoRequest solicitud, Long idUsuario) {
@@ -111,8 +112,13 @@ public class FichaService {
         if (esElParticipante) {
             exigirSinConsumoReciente(previos, "Ya registraste tu declaracion. Si fue un error, comunicate con E.C.M.");
         }
-        return guardar(datos, previos.conDeclaracion(solicitud.alcohol(), solicitud.sustancias(),
-                LocalDateTime.now(reloj), !esElParticipante));
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        DatosSalud nuevos = previos.conDeclaracion(solicitud.alcohol(), solicitud.sustancias(), ahora,
+                !esElParticipante);
+        if (nuevos.estadoDeclaracion(ahora) == EstadoDeclaracion.NO_ADMITIDO) {
+            inscripcion.anularAsistencia(ahora.toLocalDate());
+        }
+        return guardar(datos, nuevos);
     }
 
     /**
@@ -136,16 +142,16 @@ public class FichaService {
     }
 
     /**
-     * Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. Si acaba de
-     * declarar consumo debe esperar o pedirlo al personal, para que borrar los datos no sirva para ingresar.
+     * Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. Si declaro
+     * consumo se borran 24 horas despues, para que borrarlos no sirva para ingresar.
      */
     @Transactional
-    public void eliminarSalud(Long idInscripcion, Long idUsuario) {
+    public void eliminarSalud(Long idInscripcion) {
         Inscripcion inscripcion = buscarConBloqueo(idInscripcion);
         FichaSalud datos = buscarSalud(idInscripcion);
-        if (inscripcion.estaActiva() && inscripcion.getUsuario().getId().equals(idUsuario)) {
-            exigirSinConsumoReciente(descifrar(datos), "Podras borrar tus datos 24 horas despues de tu declaracion. "
-                    + "Si lo necesitas antes, comunicate con E.C.M.");
+        if (inscripcion.estaActiva()) {
+            exigirSinConsumoReciente(descifrar(datos),
+                    "Los datos de salud se pueden borrar 24 horas despues de declarar consumo");
         }
         salud.delete(datos);
     }
