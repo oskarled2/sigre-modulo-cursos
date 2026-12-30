@@ -117,3 +117,12 @@ Content-Type: application/json
 
 ### Verificacion publica del certificado de ejemplo
 GET http://localhost:8080/api/certificados/CERT-TSA-2026-000892/verificacion
+
+### Datos del diploma (el participante, su instructor o la administracion)
+GET http://localhost:8080/api/inscripciones/3/diploma
+
+### Elegir el diseno de los diplomas de un curso: ECM o AZUL (solo administracion)
+PATCH http://localhost:8080/api/cursos/4/diploma
+Content-Type: application/json
+
+{ "disenoDiploma": "AZUL" }
