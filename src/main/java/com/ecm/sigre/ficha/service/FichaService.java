@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 /** Ficha de inscripcion, datos de salud y documentos recibidos. */
@@ -61,11 +61,12 @@ public class FichaService {
     /** Marca los documentos recibidos. */
     @Transactional
     public FichaResponse marcarRequisitos(Long idInscripcion, Set<RequisitoInscripcion> entregados) {
+        inscripcionActiva(idInscripcion);
         FichaInscripcion ficha = buscarFicha(idInscripcion);
         if (!RequisitoInscripcion.de(programa(ficha)).containsAll(entregados)) {
             throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "Hay requisitos que no son de este programa");
         }
-        ficha.marcarRequisitos(entregados);
+        ficha.marcarRequisitos(entregados, LocalDateTime.now(reloj));
         return respuesta(ficha);
     }
 
@@ -74,26 +75,51 @@ public class FichaService {
         return SaludResponse.desde(buscarSalud(idInscripcion));
     }
 
-    /** Guarda los datos de salud con la constancia de quien registro la autorizacion y por que medio. */
+    /**
+     * Guarda los datos de salud. El participante autoriza al guardarlos; el personal puede corregir datos ya
+     * autorizados, o transcribir un formato firmado indicando la fecha de la firma.
+     */
     @Transactional
     public SaludResponse guardarSalud(Long idInscripcion, SaludRequest solicitud, Long idUsuario) {
         Inscripcion inscripcion = inscripcionActiva(idInscripcion);
-        if (!AutorizacionSalud.VIGENTE.version().equals(solicitud.versionAutorizacion())) {
-            throw new ReglaNegocioException(HttpStatus.CONFLICT,
-                    "El texto de autorizacion cambio. Leelo de nuevo antes de aceptar");
-        }
         FichaInscripcion ficha = buscarFicha(idInscripcion);
-        FichaSalud datos = salud.findByFichaInscripcionId(idInscripcion).orElseGet(() -> new FichaSalud(ficha));
-        MedioAutorizacion medio = inscripcion.getUsuario().getId().equals(idUsuario)
-                ? MedioAutorizacion.APLICACION : MedioAutorizacion.FORMATO_FIRMADO;
-        datos.actualizar(solicitud, medio, idUsuario, LocalDateTime.now(reloj));
+        Optional<FichaSalud> existente = salud.findByFichaInscripcionId(idInscripcion);
+        FichaSalud datos = existente.orElseGet(() -> new FichaSalud(ficha));
+        boolean esElParticipante = inscripcion.getUsuario().getId().equals(idUsuario);
+        if (esElParticipante || existente.isEmpty()) {
+            registrarAutorizacion(datos, solicitud, esElParticipante, idUsuario);
+        }
+        datos.actualizar(solicitud);
         return SaludResponse.desde(salud.save(datos));
     }
 
     /** Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. */
     @Transactional
     public void eliminarSalud(Long idInscripcion) {
+        buscarConBloqueo(idInscripcion);
         salud.delete(buscarSalud(idInscripcion));
+    }
+
+    private void registrarAutorizacion(FichaSalud datos, SaludRequest solicitud, boolean esElParticipante,
+                                       Long idUsuario) {
+        if (!Boolean.TRUE.equals(solicitud.autoriza())) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST,
+                    "Sin la autorizacion no se pueden guardar datos de salud");
+        }
+        if (!AutorizacionSalud.VIGENTE.version().equals(solicitud.versionAutorizacion())) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "El texto de autorizacion cambio. Leelo de nuevo antes de aceptar");
+        }
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        if (esElParticipante) {
+            datos.autorizar(MedioAutorizacion.APLICACION, solicitud.versionAutorizacion(), ahora, idUsuario, ahora);
+        } else if (solicitud.fechaFirma() == null) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST,
+                    "Indica la fecha en que el participante firmo la autorizacion en papel");
+        } else {
+            datos.autorizar(MedioAutorizacion.FORMATO_FIRMADO, solicitud.versionAutorizacion(),
+                    solicitud.fechaFirma().atStartOfDay(), idUsuario, ahora);
+        }
     }
 
     private FichaResponse respuesta(FichaInscripcion ficha) {
@@ -101,15 +127,18 @@ public class FichaService {
                 salud.existsByFichaInscripcionId(ficha.getInscripcion().getId()));
     }
 
-    /** El curso aun no guarda su programa: se deduce del nombre, como la regla de la ARL. */
     private static ProgramaFormacion programa(FichaInscripcion ficha) {
-        String curso = ficha.getInscripcion().getCursoEvento().getNombre().toLowerCase(Locale.ROOT);
-        return curso.contains("confinado") ? ProgramaFormacion.CONFINADOS : ProgramaFormacion.ALTURAS;
+        return ficha.getInscripcion().getCursoEvento().getPrograma();
+    }
+
+    /** Bloquea la inscripcion: las acciones sobre su ficha y su cancelacion se atienden una a la vez. */
+    private Inscripcion buscarConBloqueo(Long idInscripcion) {
+        return inscripciones.buscarPorIdConBloqueo(idInscripcion).orElseThrow(() ->
+                new RecursoNoEncontradoException("No existe una inscripcion con id " + idInscripcion));
     }
 
     private Inscripcion inscripcionActiva(Long idInscripcion) {
-        Inscripcion inscripcion = inscripciones.findById(idInscripcion).orElseThrow(() ->
-                new RecursoNoEncontradoException("No existe una inscripcion con id " + idInscripcion));
+        Inscripcion inscripcion = buscarConBloqueo(idInscripcion);
         if (!inscripcion.estaActiva()) {
             throw new ReglaNegocioException(HttpStatus.CONFLICT, "La inscripcion esta cancelada");
         }

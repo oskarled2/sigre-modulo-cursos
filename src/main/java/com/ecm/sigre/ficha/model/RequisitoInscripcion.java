@@ -34,8 +34,9 @@ public enum RequisitoInscripcion {
         return descripcion;
     }
 
-    /** Requisitos del formato de un programa. */
+    /** Requisitos del formato de un programa; ninguno si el curso no tiene programa. */
     public static List<RequisitoInscripcion> de(ProgramaFormacion programa) {
-        return Arrays.stream(values()).filter(r -> r.programas.contains(programa)).toList();
+        return programa == null ? List.of()
+                : Arrays.stream(values()).filter(r -> r.programas.contains(programa)).toList();
     }
 }

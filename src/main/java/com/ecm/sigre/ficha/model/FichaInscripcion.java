@@ -122,7 +122,8 @@ public class FichaInscripcion {
     }
 
     /** Reemplaza la lista de documentos recibidos. */
-    public void marcarRequisitos(Set<RequisitoInscripcion> entregados) {
+    public void marcarRequisitos(Set<RequisitoInscripcion> entregados, LocalDateTime momento) {
+        this.fechaActualizacion = momento;
         requisitosEntregados.clear();
         requisitosEntregados.addAll(entregados);
     }

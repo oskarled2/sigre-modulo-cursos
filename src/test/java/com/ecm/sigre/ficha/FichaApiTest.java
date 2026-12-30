@@ -1,5 +1,7 @@
 package com.ecm.sigre.ficha;
 
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -14,6 +16,7 @@ import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.usuarios.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,16 +133,64 @@ class FichaApiTest {
         mvc.perform(enviar(ruta, FICHA).with(sesion(3, "ASISTENTE")));
         mvc.perform(enviar(ruta + "/salud", SALUD.replace("Penicilina", " ")).with(sesion(3, "ASISTENTE")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errores.detalleAlergias").value("Escribe cuales alergias"));
+                .andExpect(jsonPath("$.errores.detalleAlergias").value("Escribe cuales alergias, o deja el campo vacio si no tiene"));
     }
 
     @Test
-    void debeQuedarConstanciaDelMedioDeAutorizacion() throws Exception {
+    void noDebeAceptarRespuestasContradictoriasNiTelefonosLargos() throws Exception {
+        mvc.perform(enviar(ruta, FICHA.replace("300 000 0000", "+12345678901234567890")).with(sesion(3, "ASISTENTE")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(enviar(ruta, FICHA).with(sesion(3, "ASISTENTE"))).andExpect(status().isOk());
+        mvc.perform(enviar(ruta + "/salud", SALUD.replace("\"tieneAlergias\":true", "\"tieneAlergias\":false"))
+                .with(sesion(3, "ASISTENTE"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void corregirDatosNoDebeCambiarLaAutorizacionDelParticipante() throws Exception {
         llenarTodo();
-        mvc.perform(get(ruta + "/salud").with(sesion(3, "ASISTENTE")))
-                .andExpect(jsonPath("$.medioAutorizacion").value("APLICACION"));
-        mvc.perform(enviar(ruta + "/salud", SALUD).with(sesion(1, "ADMIN")))
-                .andExpect(jsonPath("$.medioAutorizacion").value("FORMATO_FIRMADO"));
+        mvc.perform(enviar(ruta + "/salud", "{\"grupoSanguineo\":\"A\",\"factorRh\":\"-\"}").with(sesion(1, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grupoSanguineo").value("A"))
+                .andExpect(jsonPath("$.medioAutorizacion").value("APLICACION"))
+                .andExpect(jsonPath("$.versionAutorizacion").value("2026-12"));
+    }
+
+    @Test
+    void transcribirUnFormatoDebeExigirYGuardarLaFechaDeLaFirma() throws Exception {
+        mvc.perform(enviar(ruta, FICHA).with(sesion(1, "ADMIN"))).andExpect(status().isOk());
+        mvc.perform(enviar(ruta + "/salud", SALUD).with(sesion(1, "ADMIN"))).andExpect(status().isBadRequest());
+        String firmado = SALUD.replace("\"autoriza\":true", "\"autoriza\":true,\"fechaFirma\":\"2026-01-15\"");
+        mvc.perform(enviar(ruta + "/salud", firmado.replace("2026-01-15", "2999-01-15")).with(sesion(1, "ADMIN")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(enviar(ruta + "/salud", firmado).with(sesion(1, "ADMIN"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.medioAutorizacion").value("FORMATO_FIRMADO"))
+                .andExpect(jsonPath("$.fechaAutorizacion").value("2026-01-15T00:00:00"))
+                .andExpect(jsonPath("$.fechaRegistro").isNotEmpty());
+    }
+
+    @Test
+    void losRequisitosDebenSalirDelProgramaDelCursoYNoDelNombre() throws Exception {
+        llenarTodo();
+        curso.setPrograma(ProgramaFormacion.CONFINADOS);
+        mvc.perform(get(ruta).with(sesion(1, "ADMIN")))
+                .andExpect(jsonPath("$.programa").value("CONFINADOS"))
+                .andExpect(jsonPath("$.requisitos.length()").value(7))
+                .andExpect(jsonPath("$.requisitos[2].codigo").value("APTITUD_MEDICA_CONFINADOS"));
+        curso.setPrograma(null);
+        mvc.perform(get(ruta).with(sesion(1, "ADMIN"))).andExpect(jsonPath("$.requisitos.length()").value(0));
+        mvc.perform(enviar(ruta + "/requisitos", "{\"entregados\":[\"LECTOESCRITURA\"]}").with(sesion(1, "ADMIN")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void marcarDocumentosDebeActualizarLaFecha() throws Exception {
+        llenarTodo();
+        em.flush();
+        jdbc.update("update ficha_inscripcion set fecha_actualizacion = '2020-01-01 00:00:00'");
+        em.clear();
+        mvc.perform(enviar(ruta + "/requisitos", "{\"entregados\":[\"LECTOESCRITURA\"]}").with(sesion(1, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fechaActualizacion", not(startsWith("2020"))));
     }
 
     @Test
@@ -168,9 +219,15 @@ class FichaApiTest {
 
     @Test
     void unaInscripcionCanceladaNoDebeAceptarFicha() throws Exception {
+        llenarTodo();
         mvc.perform(patch(ruta.replace("/ficha", "/cancelar")).with(sesion(3, "ASISTENTE")))
                 .andExpect(status().isOk());
         mvc.perform(enviar(ruta, FICHA).with(sesion(3, "ASISTENTE"))).andExpect(status().isConflict());
+        mvc.perform(enviar(ruta + "/salud", SALUD).with(sesion(3, "ASISTENTE"))).andExpect(status().isConflict());
+        mvc.perform(enviar(ruta + "/requisitos", "{\"entregados\":[]}").with(sesion(1, "ADMIN")))
+                .andExpect(status().isConflict());
+        // Aunque este cancelada, el participante puede retirar sus datos de salud
+        mvc.perform(delete(ruta + "/salud").with(sesion(3, "ASISTENTE"))).andExpect(status().isNoContent());
     }
 
     @Test

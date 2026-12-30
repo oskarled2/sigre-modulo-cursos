@@ -73,8 +73,13 @@ public class FichaSalud {
     @Column(name = "version_autorizacion", nullable = false, length = 20)
     private String versionAutorizacion;
 
+    /** Momento en que acepto en la aplicacion, o dia en que firmo el formato en papel. */
     @Column(name = "fecha_autorizacion", nullable = false)
     private LocalDateTime fechaAutorizacion;
+
+    /** Momento en que la autorizacion se registro en el sistema. */
+    @Column(name = "fecha_registro", nullable = false)
+    private LocalDateTime fechaRegistro;
 
     /** Usuario que registro la autorizacion. */
     @Column(name = "id_usuario_registro", nullable = false)
@@ -88,8 +93,8 @@ public class FichaSalud {
         this.ficha = ficha;
     }
 
-    /** Reemplaza los datos y deja constancia de la autorizacion. */
-    public void actualizar(SaludRequest d, MedioAutorizacion medio, Long idUsuario, LocalDateTime momento) {
+    /** Reemplaza los datos sin cambiar la autorizacion. */
+    public void actualizar(SaludRequest d) {
         this.grupoSanguineo = d.grupoSanguineo();
         this.factorRh = d.factorRh();
         this.tieneAlergias = d.tieneAlergias();
@@ -101,10 +106,16 @@ public class FichaSalud {
         this.examenMedicoApto = d.examenMedicoApto();
         this.consumioAlcohol24h = d.consumioAlcohol24h();
         this.consumioSustancias24h = d.consumioSustancias24h();
+    }
+
+    /** Deja constancia de la autorizacion: cuando autorizo el participante y quien y cuando la registro. */
+    public void autorizar(MedioAutorizacion medio, String version, LocalDateTime autorizacion, Long idUsuario,
+                          LocalDateTime registro) {
         this.medioAutorizacion = medio;
-        this.versionAutorizacion = d.versionAutorizacion();
+        this.versionAutorizacion = version;
+        this.fechaAutorizacion = autorizacion;
         this.idUsuarioRegistro = idUsuario;
-        this.fechaAutorizacion = momento;
+        this.fechaRegistro = registro;
     }
 
     public Long getId() {
@@ -169,6 +180,10 @@ public class FichaSalud {
 
     public LocalDateTime getFechaAutorizacion() {
         return fechaAutorizacion;
+    }
+
+    public LocalDateTime getFechaRegistro() {
+        return fechaRegistro;
     }
 
     public Long getIdUsuarioRegistro() {

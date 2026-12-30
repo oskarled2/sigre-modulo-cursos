@@ -55,14 +55,14 @@ class CursoEventoControllerTest {
     /** Solicitud valida con el cupo y la fecha de inicio indicados. */
     private CursoEventoRequest construirSolicitud(LocalDateTime inicio, int cupo) {
         return new CursoEventoRequest("Trabajo en Alturas", 40, inicio, inicio.plusDays(5),
-                "Pista de entrenamiento", cupo, 1L);
+                "Pista de entrenamiento", cupo, 1L, null);
     }
 
     /** Respuesta de ejemplo con id 10. */
     private CursoEventoResponse construirRespuesta() {
         LocalDateTime inicio = LocalDateTime.now().plusDays(10);
         return new CursoEventoResponse(10L, "Trabajo en Alturas", 40, inicio, inicio.plusDays(5),
-                "Pista de entrenamiento", 20, 5L, 15, EstadoCurso.PROGRAMADO, 1L, "Carlos Ortega");
+                "Pista de entrenamiento", 20, 5L, 15, EstadoCurso.PROGRAMADO, 1L, "Carlos Ortega", null);
     }
 
     @Test

@@ -29,5 +29,5 @@ public record FichaRequest(
         @NotBlank(message = "El telefono de emergencia es obligatorio")
         @Pattern(regexp = TELEFONO, message = "El telefono de emergencia no es valido") String telefonoEmergencia) {
 
-    static final String TELEFONO = "\\+?[0-9 ()-]{7,20}";
+    static final String TELEFONO = "\\+?[0-9 ()-]{7,19}";
 }

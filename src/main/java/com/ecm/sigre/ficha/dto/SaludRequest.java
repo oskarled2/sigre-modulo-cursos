@@ -2,16 +2,22 @@ package com.ecm.sigre.ficha.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Datos de salud. Solo se aceptan con la autorizacion expresa del participante. */
+import java.time.LocalDate;
+
+/**
+ * Datos de salud. Solo se aceptan con la autorizacion expresa del participante.
+ *
+ * <p>{@code autoriza} y {@code versionAutorizacion} son obligatorios salvo cuando el personal corrige datos que ya
+ * tienen autorizacion. {@code fechaFirma} es obligatoria cuando el personal transcribe un formato firmado.</p>
+ */
 public record SaludRequest(
-        @AssertTrue(message = "Sin la autorizacion no se pueden guardar datos de salud")
-        @NotNull(message = "Sin la autorizacion no se pueden guardar datos de salud") Boolean autoriza,
-        @NotBlank(message = "Falta la version del texto de autorizacion") String versionAutorizacion,
+        Boolean autoriza,
+        String versionAutorizacion,
+        @PastOrPresent(message = "La fecha de la firma no puede ser futura") LocalDate fechaFirma,
         @Pattern(regexp = "A|B|AB|O", message = "El grupo sanguineo debe ser A, B, AB u O") String grupoSanguineo,
         @Pattern(regexp = "[+-]", message = "El factor RH debe ser + o -") String factorRh,
         Boolean tieneAlergias,
@@ -25,15 +31,19 @@ public record SaludRequest(
         Boolean consumioSustancias24h) {
 
     @JsonIgnore
-    @AssertTrue(message = "Escribe cuales alergias")
+    @AssertTrue(message = "Escribe cuales alergias, o deja el campo vacio si no tiene")
     public boolean isDetalleAlergias() {
-        return !Boolean.TRUE.equals(tieneAlergias) || alergias != null && !alergias.isBlank();
+        return Boolean.TRUE.equals(tieneAlergias) == tieneTexto(alergias);
     }
 
     @JsonIgnore
-    @AssertTrue(message = "Escribe cuales medicamentos")
+    @AssertTrue(message = "Escribe cuales medicamentos, o deja el campo vacio si no toma")
     public boolean isDetalleMedicamentos() {
-        return !Boolean.TRUE.equals(tomaMedicamentos) || medicamentos != null && !medicamentos.isBlank();
+        return Boolean.TRUE.equals(tomaMedicamentos) == tieneTexto(medicamentos);
+    }
+
+    private static boolean tieneTexto(String texto) {
+        return texto != null && !texto.isBlank();
     }
 
     /** Evita que los datos de salud lleguen a los registros del servidor. */

@@ -2,6 +2,7 @@ package com.ecm.sigre.cursos.dto;
 
 import jakarta.validation.constraints.Future;
 import com.ecm.sigre.cursos.model.ReglasTsa;
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +21,7 @@ import java.time.LocalDateTime;
  * @param lugar         lugar donde se dicta
  * @param cupoMaximo    cupo maximo (entero positivo)
  * @param idInstructor  identificador del instructor a cargo
+ * @param programa      ALTURAS o CONFINADOS (opcional; si falta, se deduce del nombre al crear)
  */
 public record CursoEventoRequest(
         @NotBlank(message = "El nombre del curso es obligatorio")
@@ -47,6 +49,8 @@ public record CursoEventoRequest(
         Integer cupoMaximo,
 
         @NotNull(message = "El instructor es obligatorio")
-        Long idInstructor
+        Long idInstructor,
+
+        ProgramaFormacion programa
 ) {
 }
