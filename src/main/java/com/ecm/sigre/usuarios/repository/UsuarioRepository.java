@@ -1,9 +1,11 @@
 package com.ecm.sigre.usuarios.repository;
 
 import com.ecm.sigre.usuarios.model.Usuario;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -20,6 +22,11 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByCorreoIgnoreCase(String correo);
 
     Optional<Usuario> findByNumeroDocumento(String numeroDocumento);
+
+    /** Cuenta que se va a cambiar. Bloquea su fila para que dos cambios simultaneos se hagan uno a uno. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> buscarParaCambiar(@Param("id") Long id);
 
     /** Lo que hace falta para aceptar un token de la cuenta. */
     record EstadoSesion(String rol, int versionSesion, boolean debeCambiarClave) {

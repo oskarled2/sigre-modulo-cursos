@@ -70,8 +70,8 @@ public class AutenticacionService {
     /** Exige la clave actual, para que una sesion olvidada en otro computador no baste para quedarse con la cuenta. */
     @Transactional
     public SesionResponse cambiarClave(Long idUsuario, String actual, String nueva) {
-        Usuario u = usuarios.findById(idUsuario).orElseThrow();
-        String llave = "cambio:" + idUsuario;
+        Usuario u = usuarios.buscarParaCambiar(idUsuario).orElseThrow();
+        String llave = ControlIntentos.cambioDeClave(idUsuario);
         if (!intentos.intentar(llave)) {
             throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
                     "Demasiados intentos fallidos. Espera 15 minutos");

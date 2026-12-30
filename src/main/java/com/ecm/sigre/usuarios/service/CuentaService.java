@@ -3,6 +3,7 @@ package com.ecm.sigre.usuarios.service;
 import com.ecm.sigre.common.exception.RecursoNoEncontradoException;
 import com.ecm.sigre.common.exception.ReglaNegocioException;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
+import com.ecm.sigre.cursos.repository.CursoEventoRepository.CursosPorInstructor;
 import com.ecm.sigre.registro.dto.PaginaResponse;
 import com.ecm.sigre.seguridad.ControlIntentos;
 import com.ecm.sigre.usuarios.dto.ArlDatos;
@@ -129,19 +130,22 @@ public class CuentaService {
         return responder(usuario);
     }
 
-    /** Reemplaza la clave cuando la persona la olvido. Cierra sus sesiones y levanta el bloqueo por intentos. */
+    /** Reemplaza la clave cuando la persona la olvido. Cierra sus sesiones y levanta los bloqueos por intentos. */
     @Transactional
     public ClaveTemporalResponse asignarClaveTemporal(Long id) {
         Usuario usuario = buscarCuenta(id);
         String clave = GeneradorClave.nueva();
         usuario.cambiarClave(claves.encode(clave));
         usuario.exigirCambioDeClave();
+        // Los bloqueos se levantan solo si la clave quedo guardada
+        usuarios.flush();
         intentos.limpiar(usuario.getCorreo().toLowerCase(Locale.ROOT));
+        intentos.limpiar(ControlIntentos.cambioDeClave(id));
         return new ClaveTemporalResponse(responder(usuario), clave);
     }
 
     private Usuario buscarCuenta(Long id) {
-        return usuarios.findById(id).filter(u -> esAdministrable(u.getRol().getNombre()))
+        return usuarios.buscarParaCambiar(id).filter(u -> esAdministrable(u.getRol().getNombre()))
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un participante o instructor con id " + id));
     }
@@ -246,9 +250,13 @@ public class CuentaService {
                 .collect(Collectors.toMap(i -> i.getUsuario().getId(), Function.identity()));
         Map<Long, AfiliacionArl> arl = afiliaciones.findByUsuarioIdInOrderByFechaFinCoberturaDesc(ids).stream()
                 .collect(Collectors.toMap(a -> a.getUsuario().getId(), Function.identity(), (ultima, otra) -> ultima));
+        Map<Long, Long> pendientesPorInstructor = porCuenta.isEmpty() ? Map.of()
+                : cursos.contarSinTerminar(porCuenta.values().stream().map(Instructor::getId).toList(),
+                        LocalDateTime.now(reloj)).stream()
+                        .collect(Collectors.toMap(CursosPorInstructor::idInstructor, CursosPorInstructor::cantidad));
         return cuentas.stream().map(u -> {
             Instructor i = porCuenta.get(u.getId());
-            long pendientes = i == null ? 0 : cursos.contarSinTerminar(i.getId(), LocalDateTime.now(reloj));
+            long pendientes = i == null ? 0 : pendientesPorInstructor.getOrDefault(i.getId(), 0L);
             return CuentaResponse.desde(u, i, arl.get(u.getId()), pendientes);
         }).toList();
     }

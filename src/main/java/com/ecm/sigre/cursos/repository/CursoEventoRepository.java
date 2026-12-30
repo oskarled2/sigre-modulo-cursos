@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -35,8 +37,19 @@ public interface CursoEventoRepository
     /** Indica si el curso esta a cargo del instructor con esa cuenta. */
     boolean existsByIdAndInstructorUsuarioId(Long idCurso, Long idUsuarioInstructor);
 
-    /** Cursos no cancelados del instructor que terminan despues del momento indicado. */
-    @Query("select count(c) from CursoEvento c where c.instructor.id = :idInstructor and c.fechaFin >= :ahora "
-            + "and c.estado <> com.ecm.sigre.cursos.model.EstadoCurso.CANCELADO")
-    long contarSinTerminar(@Param("idInstructor") Long idInstructor, @Param("ahora") LocalDateTime ahora);
+    /** Cantidad de cursos de un instructor. */
+    record CursosPorInstructor(Long idInstructor, Long cantidad) {
+    }
+
+    /** Cursos no cancelados que terminan despues del momento indicado. Omite a los instructores sin cursos. */
+    @Query("""
+            select new com.ecm.sigre.cursos.repository.CursoEventoRepository$CursosPorInstructor(
+                c.instructor.id, count(c))
+            from CursoEvento c
+            where c.instructor.id in :instructores and c.fechaFin >= :ahora
+              and c.estado <> com.ecm.sigre.cursos.model.EstadoCurso.CANCELADO
+            group by c.instructor.id
+            """)
+    List<CursosPorInstructor> contarSinTerminar(@Param("instructores") Collection<Long> instructores,
+                                                @Param("ahora") LocalDateTime ahora);
 }

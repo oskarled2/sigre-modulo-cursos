@@ -32,7 +32,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 /** Pruebas de las cuentas y del cambio de clave, con sesiones reales y personas ficticias. */
 @SpringBootTest
@@ -108,6 +116,27 @@ class CuentaApiTest {
             cambiar(sesion, "no-es-esta-" + i, CLAVE_NUEVA).andExpect(status().isBadRequest());
         }
         cambiar(sesion, temporal, CLAVE_NUEVA).andExpect(status().isTooManyRequests());
+
+        // Una clave temporal nueva tambien levanta este bloqueo
+        String otra = JsonPath.read(con(admin, post("/api/usuarios/" + idDe(n) + "/clave-temporal"))
+                .andReturn().getResponse().getContentAsString(), "$.claveTemporal");
+        cambiar(token(correo(n), otra), otra, CLAVE_NUEVA).andExpect(status().isOk());
+    }
+
+    @Test
+    void losCambiosSimultaneosDebenHacerseUnoAUno() throws Exception {
+        String temporal = JsonPath.read(crear(participante(n, null)).andReturn().getResponse().getContentAsString(),
+                "$.claveTemporal");
+        String sesion = token(correo(n), temporal);
+        List<Integer> cambios = aLaVez(i -> cambiar(sesion, temporal, "caballo-lento-" + i));
+        assertEquals(1, cambios.stream().filter(e -> e == 200).count(), cambios.toString());
+
+        int id = idDe(n);
+        LocalDate hoy = LocalDate.now();
+        List<Integer> ediciones = aLaVez(i -> con(admin, json(put("/api/usuarios/" + id),
+                participante(n, arl("V", hoy, hoy.plusDays(100 + i))))));
+        assertEquals(List.of(200, 200, 200, 200), ediciones);
+        assertEquals(1, afiliaciones(id));
     }
 
     @ParameterizedTest
@@ -221,6 +250,9 @@ class CuentaApiTest {
 
     @Test
     void laBusquedaDebeFiltrarPorRolTextoYEstado() throws Exception {
+        con(admin, get("/api/usuarios?rol=ASISTENTE&tamano=1&pagina=1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.elementos.length()").value(1))
+                .andExpect(jsonPath("$.pagina").value(1));
         con(admin, get("/api/usuarios?rol=ASISTENTE&tamano=100"))
                 .andExpect(jsonPath("$.elementos[*].rol").value(everyItem(is("ASISTENTE"))));
         for (String texto : new String[]{"maria pe", "MARIA.PEREZ@", "1.000.000.003"}) {
@@ -234,6 +266,34 @@ class CuentaApiTest {
         con(admin, get("/api/usuarios?rol=ASISTENTE&activo=false&buscar=maria pe"))
                 .andExpect(jsonPath("$.total").value(0));
         con(admin, get("/api/usuarios?rol=ASISTENTE&buscar=.")).andExpect(status().isOk());
+    }
+
+    private interface Peticion {
+        ResultActions enviar(int i) throws Exception;
+    }
+
+    /** Envia cuatro peticiones al mismo tiempo y devuelve sus codigos de respuesta. */
+    private static List<Integer> aLaVez(Peticion peticion) throws Exception {
+        ExecutorService hilos = Executors.newFixedThreadPool(4);
+        try {
+            CountDownLatch salida = new CountDownLatch(1);
+            List<Future<Integer>> enviadas = IntStream.range(0, 4).mapToObj(i -> hilos.submit(() -> {
+                salida.await();
+                return peticion.enviar(i).andReturn().getResponse().getStatus();
+            })).toList();
+            salida.countDown();
+            List<Integer> estados = new ArrayList<>();
+            for (Future<Integer> enviada : enviadas) {
+                estados.add(enviada.get(20, TimeUnit.SECONDS));
+            }
+            return estados;
+        } finally {
+            hilos.shutdownNow();
+        }
+    }
+
+    private int idDe(int n) {
+        return jdbc.queryForObject("select id_usuario from usuario where numero_documento = ?", Integer.class, documento(n));
     }
 
     private int afiliaciones(int id) {
