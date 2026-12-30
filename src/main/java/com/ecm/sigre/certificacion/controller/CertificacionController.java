@@ -7,6 +7,7 @@ import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.service.CertificacionService;
 import com.ecm.sigre.cursos.dto.InscripcionResponse;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,6 +40,7 @@ public class CertificacionController {
      * @return afiliacion
      */
     @GetMapping("/usuarios/{idUsuario}/arl")
+    @PreAuthorize("@permisos.esPersonal(authentication) or @permisos.esElMismo(authentication, #p0)")
     public AfiliacionArlResponse afiliacion(@PathVariable("idUsuario") Long idUsuario) {
         return servicio.afiliacion(idUsuario);
     }
@@ -50,6 +52,7 @@ public class CertificacionController {
      * @return inscripcion con asistencia
      */
     @PostMapping("/asistencias")
+    @PreAuthorize("@permisos.esPersonal(authentication)")
     public InscripcionResponse registrarAsistencia(@Valid @RequestBody AsistenciaRequest solicitud) {
         return servicio.registrarAsistencia(solicitud.codigoQr());
     }
@@ -62,6 +65,7 @@ public class CertificacionController {
      * @return inscripcion calificada (con certificado si aprobo)
      */
     @PostMapping("/inscripciones/{idInscripcion}/evaluacion")
+    @PreAuthorize("@permisos.esPersonal(authentication)")
     public InscripcionResponse calificar(@PathVariable("idInscripcion") Long idInscripcion,
                                          @Valid @RequestBody EvaluacionRequest solicitud) {
         return servicio.calificar(idInscripcion, solicitud.notaTeorica(), solicitud.notaPractica());

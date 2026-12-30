@@ -19,3 +19,9 @@ Thumbs.db
 
 # Variables locales con credenciales
 .env
+
+# Datos reales de E.C.M.: nunca van al repositorio
+datos_privados/
+*.xls
+*.xlsx
+*.tsv

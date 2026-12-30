@@ -7,6 +7,7 @@ import com.ecm.sigre.cursos.service.CursoEventoService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -51,6 +52,7 @@ public class CursoEventoController {
      * @return curso creado
      */
     @PostMapping
+    @PreAuthorize("@permisos.esAdministrativo(authentication)")
     public ResponseEntity<CursoEventoResponse> crear(@Valid @RequestBody CursoEventoRequest solicitud) {
         CursoEventoResponse creado = servicio.crear(solicitud);
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -99,6 +101,7 @@ public class CursoEventoController {
      * @return curso actualizado
      */
     @PutMapping("/{id}")
+    @PreAuthorize("@permisos.esAdministrativo(authentication)")
     public CursoEventoResponse actualizar(@PathVariable("id") Long id,
                                           @Valid @RequestBody CursoEventoRequest solicitud) {
         return servicio.actualizar(id, solicitud);
@@ -111,6 +114,7 @@ public class CursoEventoController {
      * @return curso con estado CANCELADO
      */
     @PatchMapping("/{id}/cancelar")
+    @PreAuthorize("@permisos.esAdministrativo(authentication)")
     public CursoEventoResponse cancelar(@PathVariable("id") Long id) {
         return servicio.cancelar(id);
     }
@@ -122,6 +126,7 @@ public class CursoEventoController {
      * @return respuesta vacia con codigo 204
      */
     @DeleteMapping("/{id}")
+    @PreAuthorize("@permisos.esAdministrativo(authentication)")
     public ResponseEntity<Void> eliminar(@PathVariable("id") Long id) {
         servicio.eliminar(id);
         return ResponseEntity.noContent().build();

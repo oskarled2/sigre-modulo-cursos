@@ -9,4 +9,7 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
+
+    /** Cuenta por correo, sin distinguir mayusculas. */
+    java.util.Optional<Usuario> findByCorreoIgnoreCase(String correo);
 }
