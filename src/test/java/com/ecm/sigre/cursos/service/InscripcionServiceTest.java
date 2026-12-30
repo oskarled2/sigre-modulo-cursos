@@ -219,7 +219,7 @@ class InscripcionServiceTest {
         CursoEvento curso = construirCurso(5, LocalDateTime.now().plusDays(3));
         Inscripcion inscripcion = construirInscripcion(construirUsuario(Rol.ASISTENTE), curso,
                 EstadoInscripcion.PENDIENTE);
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         when(inscripcionRepositorio.save(inscripcion)).thenReturn(inscripcion);
 
         InscripcionResponse respuesta = servicio.cancelar(7L);
@@ -232,7 +232,7 @@ class InscripcionServiceTest {
         CursoEvento curso = construirCurso(5, LocalDateTime.now().plusHours(5));
         Inscripcion inscripcion = construirInscripcion(construirUsuario(Rol.ASISTENTE), curso,
                 EstadoInscripcion.PENDIENTE);
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
         assertThrows(ReglaNegocioException.class, () -> servicio.cancelar(7L));
         verify(inscripcionRepositorio, never()).save(any(Inscripcion.class));
@@ -243,7 +243,7 @@ class InscripcionServiceTest {
         CursoEvento curso = construirCurso(5, LocalDateTime.now().plusDays(3));
         Inscripcion inscripcion = construirInscripcion(construirUsuario(Rol.ASISTENTE), curso,
                 EstadoInscripcion.CANCELADO);
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
         assertThrows(ReglaNegocioException.class, () -> servicio.cancelar(7L));
     }

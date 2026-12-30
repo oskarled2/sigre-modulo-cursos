@@ -1,5 +1,6 @@
 package com.ecm.sigre.cursos.model;
 
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.usuarios.model.Instructor;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -65,6 +66,11 @@ public class CursoEvento {
     @JoinColumn(name = "id_instructor_cargo", nullable = false)
     private Instructor instructor;
 
+    /** Programa de E.C.M.; null en cursos que no son de alturas ni de espacios confinados. */
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
+    private ProgramaFormacion programa;
+
     /** Estado actual del curso. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -108,6 +114,14 @@ public class CursoEvento {
 
     public void setNombre(String nombre) {
         this.nombre = nombre;
+    }
+
+    public ProgramaFormacion getPrograma() {
+        return programa;
+    }
+
+    public void setPrograma(ProgramaFormacion programa) {
+        this.programa = programa;
     }
 
     public Integer getDuracionHoras() {

@@ -8,6 +8,7 @@ import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.usuarios.model.AfiliacionArl;
 import com.ecm.sigre.usuarios.model.Instructor;
 import com.ecm.sigre.usuarios.model.Rol;
@@ -134,6 +135,7 @@ public class CargaDatosDemostracion implements ApplicationRunner {
                               EstadoCurso estado, Instructor instructor) {
         CursoEvento curso = new CursoEvento();
         curso.setNombre(nombre);
+        curso.setPrograma(ProgramaFormacion.deducir(nombre));
         curso.setDuracionHoras(horas);
         curso.setFechaInicio(inicio);
         curso.setFechaFin(fin);

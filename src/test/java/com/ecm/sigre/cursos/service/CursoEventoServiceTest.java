@@ -67,7 +67,7 @@ class CursoEventoServiceTest {
     /** Construye una solicitud valida con las fechas y el cupo indicados. */
     private CursoEventoRequest construirSolicitud(LocalDateTime inicio, LocalDateTime fin, int cupo, Long idInstructor) {
         return new CursoEventoRequest("Trabajo en Alturas", 40, inicio, fin, "Pista de entrenamiento",
-                cupo, idInstructor);
+                cupo, idInstructor, null);
     }
 
     /** Construye un curso existente con id 10 que inicia en la fecha indicada. */

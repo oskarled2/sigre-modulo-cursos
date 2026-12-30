@@ -10,6 +10,7 @@ import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.cursos.specification.CursoEventoEspecificaciones;
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.usuarios.model.Instructor;
 import com.ecm.sigre.usuarios.repository.InstructorRepository;
 import org.springframework.data.domain.Sort;
@@ -212,6 +213,12 @@ public class CursoEventoService {
         curso.setLugar(solicitud.lugar().trim());
         curso.setCupoMaximo(solicitud.cupoMaximo());
         curso.setInstructor(instructor);
+        // Cambiar solo el nombre no cambia el programa ni los requisitos que ya se entregaron
+        if (solicitud.programa() != null) {
+            curso.setPrograma(solicitud.programa());
+        } else if (curso.getPrograma() == null) {
+            curso.setPrograma(ProgramaFormacion.deducir(curso.getNombre()));
+        }
     }
 
     /** Cuenta las inscripciones que ocupan cupo (todas menos las canceladas). */

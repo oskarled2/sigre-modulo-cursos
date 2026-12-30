@@ -126,7 +126,7 @@ public class InscripcionService {
      */
     @Transactional
     public InscripcionResponse cancelar(Long idInscripcion) {
-        Inscripcion inscripcion = inscripcionRepositorio.findById(idInscripcion)
+        Inscripcion inscripcion = inscripcionRepositorio.buscarPorIdConBloqueo(idInscripcion)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         String.format(MENSAJE_INSCRIPCION_NO_ENCONTRADA, idInscripcion)));
 

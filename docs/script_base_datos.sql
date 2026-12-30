@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS curso_evento (
     lugar               VARCHAR(150) NOT NULL,
     cupo_maximo         INT          NOT NULL,
     id_instructor_cargo BIGINT       NOT NULL,
+    programa            VARCHAR(20)  NULL,
     estado              VARCHAR(20)  NOT NULL DEFAULT 'PROGRAMADO',
     PRIMARY KEY (id_curso),
     CONSTRAINT ck_curso_duracion CHECK (duracion_horas > 0),
@@ -148,6 +149,61 @@ CREATE TABLE IF NOT EXISTS `registro_certificacion` (
   CONSTRAINT `FK1wqs5xo1ctnqxjse3l23lck0e` FOREIGN KEY (`id_nivel`) REFERENCES `nivel_formacion` (`id_nivel`),
   CONSTRAINT `FK4t5xu26e4klmqurfcd58ojcpi` FOREIGN KEY (`id_empresa`) REFERENCES `empresa` (`id_empresa`),
   CONSTRAINT `FKbmo7odivmkjvyjgyw2kkeynb8` FOREIGN KEY (`id_participante`) REFERENCES `participante` (`id_participante`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Ficha de inscripcion. ficha_salud guarda datos sensibles (Ley 1581 de 2012).
+CREATE TABLE IF NOT EXISTS `ficha_inscripcion` (
+  `id_ficha` bigint NOT NULL AUTO_INCREMENT,
+  `afp` varchar(80) DEFAULT NULL,
+  `area_trabajo` varchar(60) DEFAULT NULL,
+  `arl` varchar(80) DEFAULT NULL,
+  `cargo` varchar(100) DEFAULT NULL,
+  `contacto_emergencia` varchar(150) DEFAULT NULL,
+  `empresa` varchar(200) DEFAULT NULL,
+  `eps` varchar(80) DEFAULT NULL,
+  `fecha_actualizacion` datetime(6) NOT NULL,
+  `fecha_nacimiento` date DEFAULT NULL,
+  `lee_y_escribe` bit(1) DEFAULT NULL,
+  `nivel_educativo` varchar(60) DEFAULT NULL,
+  `regimen` varchar(20) DEFAULT NULL,
+  `sector` varchar(60) DEFAULT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `telefono_emergencia` varchar(20) DEFAULT NULL,
+  `id_inscripcion` bigint NOT NULL,
+  PRIMARY KEY (`id_ficha`),
+  UNIQUE KEY `UK_bxqx2e6849d1wl9g9i6bgohfx` (`id_inscripcion`),
+  CONSTRAINT `FK67h2qtrb2bs24tln8b4a04y4f` FOREIGN KEY (`id_inscripcion`) REFERENCES `inscripcion` (`id_inscripcion`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `ficha_requisito` (
+  `id_ficha` bigint NOT NULL,
+  `requisito` varchar(40) NOT NULL,
+  PRIMARY KEY (`id_ficha`,`requisito`),
+  CONSTRAINT `fk_requisito_ficha` FOREIGN KEY (`id_ficha`) REFERENCES `ficha_inscripcion` (`id_ficha`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `ficha_salud` (
+  `id_ficha_salud` bigint NOT NULL AUTO_INCREMENT,
+  `alergias` varchar(300) DEFAULT NULL,
+  `consumio_alcohol_24h` bit(1) DEFAULT NULL,
+  `consumio_sustancias_24h` bit(1) DEFAULT NULL,
+  `enfermedades_actuales` varchar(300) DEFAULT NULL,
+  `examen_medico_apto` bit(1) DEFAULT NULL,
+  `factor_rh` varchar(1) DEFAULT NULL,
+  `fecha_autorizacion` datetime(6) NOT NULL,
+  `fecha_registro` datetime(6) NOT NULL,
+  `grupo_sanguineo` varchar(2) DEFAULT NULL,
+  `id_usuario_registro` bigint NOT NULL,
+  `lesiones_recientes` varchar(300) DEFAULT NULL,
+  `medicamentos` varchar(300) DEFAULT NULL,
+  `medio_autorizacion` varchar(20) NOT NULL,
+  `tiene_alergias` bit(1) DEFAULT NULL,
+  `toma_medicamentos` bit(1) DEFAULT NULL,
+  `version_autorizacion` varchar(20) NOT NULL,
+  `id_ficha` bigint NOT NULL,
+  PRIMARY KEY (`id_ficha_salud`),
+  UNIQUE KEY `UK_48wai3agf1c5ljus1lk64aotp` (`id_ficha`),
+  CONSTRAINT `FKtbmeuhf45i99w3hyacfjfvbtd` FOREIGN KEY (`id_ficha`) REFERENCES `ficha_inscripcion` (`id_ficha`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- Roles del sistema (la aplicacion tambien los crea al iniciar si no existen)
