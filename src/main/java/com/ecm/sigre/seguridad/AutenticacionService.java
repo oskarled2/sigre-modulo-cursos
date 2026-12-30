@@ -15,6 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,6 +27,8 @@ import java.util.Optional;
 public class AutenticacionService {
 
     private static final Duration DURACION = Duration.ofHours(8);
+    /** BCrypt ignora lo que pase de aqui; una letra con tilde ocupa mas de un byte. */
+    private static final int BYTES_BCRYPT = 72;
 
     private final UsuarioRepository usuarios;
     private final InstructorRepository instructores;
@@ -61,18 +64,56 @@ public class AutenticacionService {
             throw new ReglaNegocioException(HttpStatus.UNAUTHORIZED, "Correo o clave incorrectos");
         }
         intentos.limpiar(llave);
-        Usuario u = cuenta.get();
+        return abrirSesion(cuenta.get());
+    }
+
+    /** Exige la clave actual, para que una sesion olvidada en otro computador no baste para quedarse con la cuenta. */
+    @Transactional
+    public SesionResponse cambiarClave(Long idUsuario, String actual, String nueva) {
+        Usuario u = usuarios.buscarParaCambiar(idUsuario).orElseThrow();
+        String llave = ControlIntentos.cambioDeClave(idUsuario);
+        if (!intentos.intentar(llave)) {
+            throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiados intentos fallidos. Espera 15 minutos");
+        }
+        if (!claves.matches(actual, u.getPasswordHash())) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "La clave actual no es correcta");
+        }
+        intentos.limpiar(llave);
+        validarNueva(u, actual, nueva);
+        u.cambiarClave(claves.encode(nueva));
+        return abrirSesion(u);
+    }
+
+    private static void validarNueva(Usuario u, String actual, String nueva) {
+        if (nueva.getBytes(StandardCharsets.UTF_8).length > BYTES_BCRYPT) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "La clave nueva es demasiado larga");
+        }
+        if (nueva.equals(actual)) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "La clave nueva debe ser distinta de la actual");
+        }
+        String minusculas = nueva.toLowerCase(Locale.ROOT);
+        if (minusculas.contains(u.getNumeroDocumento().toLowerCase(Locale.ROOT))
+                || minusculas.contains(u.getCorreo().toLowerCase(Locale.ROOT))) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST,
+                    "La clave nueva no puede incluir tu documento ni tu correo");
+        }
+    }
+
+    private SesionResponse abrirSesion(Usuario u) {
         Instant ahora = reloj.instant();
         JwtClaimsSet datos = JwtClaimsSet.builder()
                 .subject(u.getId().toString())
                 .issuedAt(ahora)
                 .expiresAt(ahora.plus(DURACION))
                 .claim("rol", u.getRol().getNombre())
+                .claim(ConversorSesion.VERSION, u.getVersionSesion())
                 .build();
         String token = jwt.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), datos)).getTokenValue();
         return new SesionResponse(token, ahora.plus(DURACION), u.getId(), u.nombreCompleto(), u.getCorreo(),
                 u.getRol().getNombre(),
-                instructores.findByUsuarioId(u.getId()).map(Instructor::getId).orElse(null));
+                instructores.findByUsuarioId(u.getId()).map(Instructor::getId).orElse(null),
+                u.isDebeCambiarClave());
     }
 }

@@ -71,6 +71,15 @@ public class AfiliacionArl {
         this.fechaFinCobertura = fechaFinCobertura;
     }
 
+    /** Corrige los datos de la afiliacion. */
+    public void actualizar(String nombreArl, String nivelRiesgo, LocalDate fechaInicioCobertura,
+                           LocalDate fechaFinCobertura) {
+        this.nombreArl = nombreArl;
+        this.nivelRiesgo = nivelRiesgo;
+        this.fechaInicioCobertura = fechaInicioCobertura;
+        this.fechaFinCobertura = fechaFinCobertura;
+    }
+
     public Long getId() {
         return id;
     }

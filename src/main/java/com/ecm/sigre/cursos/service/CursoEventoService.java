@@ -189,6 +189,10 @@ public class CursoEventoService {
         Instructor instructor = instructorRepositorio.findById(idInstructor)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         String.format(MENSAJE_INSTRUCTOR_NO_ENCONTRADO, idInstructor)));
+        if (!instructor.getUsuario().isActivo()) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "La cuenta del instructor esta desactivada y no puede ser asignada a un curso");
+        }
         if (!instructor.validarLicencia()) {
             throw new ReglaNegocioException(HttpStatus.CONFLICT,
                     "El instructor tiene la licencia SST vencida y no puede ser asignado a un curso");
