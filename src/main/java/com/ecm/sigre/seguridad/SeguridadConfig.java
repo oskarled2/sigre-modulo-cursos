@@ -1,5 +1,6 @@
 package com.ecm.sigre.seguridad;
 
+import com.ecm.sigre.usuarios.repository.UsuarioRepository;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -16,8 +17,6 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import javax.crypto.SecretKey;
@@ -63,13 +62,7 @@ public class SeguridadConfig {
     }
 
     @Bean
-    SecurityFilterChain filtros(HttpSecurity http) throws Exception {
-        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
-        roles.setAuthoritiesClaimName("rol");
-        roles.setAuthorityPrefix("ROLE_");
-        JwtAuthenticationConverter conversor = new JwtAuthenticationConverter();
-        conversor.setJwtGrantedAuthoritiesConverter(roles);
-
+    SecurityFilterChain filtros(HttpSecurity http, UsuarioRepository usuarios) throws Exception {
         return http
                 // La API no usa cookies de sesion: el token va en la cabecera Authorization
                 .csrf(csrf -> csrf.disable())
@@ -81,7 +74,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/api/certificados/*/verificacion").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(conversor)))
+                .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new ConversorSesion(usuarios))))
                 .build();
     }
 }

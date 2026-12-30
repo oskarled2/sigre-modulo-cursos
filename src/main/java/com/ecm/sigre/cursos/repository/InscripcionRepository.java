@@ -48,4 +48,11 @@ public interface InscripcionRepository extends JpaRepository<Inscripcion, Long> 
      * @return inscripciones del curso
      */
     List<Inscripcion> findByCursoEventoIdOrderByFechaInscripcionAsc(Long idCurso);
+
+    /** Indica si la inscripcion es de un curso a cargo del instructor con esa cuenta. */
+    boolean existsByIdAndCursoEventoInstructorUsuarioId(Long idInscripcion, Long idUsuarioInstructor);
+
+    /** Indica si el usuario tiene una inscripcion, en un estado distinto del dado, con ese instructor. */
+    boolean existsByUsuarioIdAndCursoEventoInstructorUsuarioIdAndEstadoNot(Long idUsuario, Long idUsuarioInstructor,
+                                                                           EstadoInscripcion estado);
 }

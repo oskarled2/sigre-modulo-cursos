@@ -89,11 +89,18 @@ public class RegistroService {
         return CertificacionResponse.desde(buscarRegistro(id));
     }
 
-    /** Consulta publica; exige que coincidan el numero y el documento. */
-    public VerificacionRegistroResponse verificar(String numeroRegistro, String numeroDocumento) {
+    /** Consulta publica; exige numero y documento, y el programa si el numero existe en los dos. */
+    public VerificacionRegistroResponse verificar(String numeroRegistro, String numeroDocumento,
+                                                  ProgramaFormacion programa) {
         String documento = numeroDocumento.toUpperCase().replaceAll("[^A-Z0-9]", "");
-        return registros.findByConsecutivoAndParticipanteNumeroDocumento(consecutivo(numeroRegistro), documento)
-                .stream()
+        List<RegistroCertificacion> encontrados = registros
+                .findByConsecutivoAndParticipanteNumeroDocumento(consecutivo(numeroRegistro), documento).stream()
+                .filter(r -> programa == null || r.getPrograma() == programa).toList();
+        if (encontrados.stream().map(RegistroCertificacion::getPrograma).distinct().count() > 1) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "Ese numero existe en alturas y en confinados. Indica el programa");
+        }
+        return encontrados.stream()
                 // Si el numero esta repetido para la misma persona, primero la fila valida y mas reciente
                 .min(Comparator.comparing(RegistroCertificacion::getEstado)
                         .thenComparing(RegistroCertificacion::getFechaFin,

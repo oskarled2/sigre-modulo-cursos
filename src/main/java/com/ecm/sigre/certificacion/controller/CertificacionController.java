@@ -6,6 +6,8 @@ import com.ecm.sigre.certificacion.dto.EvaluacionRequest;
 import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.service.CertificacionService;
 import com.ecm.sigre.cursos.dto.InscripcionResponse;
+import com.ecm.sigre.seguridad.LimiteConsultaPublica;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,14 +25,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class CertificacionController {
 
     private final CertificacionService servicio;
+    private final LimiteConsultaPublica limite;
 
     /**
      * Crea el controlador con su servicio.
      *
      * @param servicio servicio de certificacion
+     * @param limite   limite de las consultas publicas
      */
-    public CertificacionController(CertificacionService servicio) {
+    public CertificacionController(CertificacionService servicio, LimiteConsultaPublica limite) {
         this.servicio = servicio;
+        this.limite = limite;
     }
 
     /**
@@ -40,7 +45,8 @@ public class CertificacionController {
      * @return afiliacion
      */
     @GetMapping("/usuarios/{idUsuario}/arl")
-    @PreAuthorize("@permisos.esPersonal(authentication) or @permisos.esElMismo(authentication, #p0)")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @permisos.esElMismo(authentication, #p0) "
+            + "or @accesoInstructor.leDictaA(authentication, #p0)")
     public AfiliacionArlResponse afiliacion(@PathVariable("idUsuario") Long idUsuario) {
         return servicio.afiliacion(idUsuario);
     }
@@ -52,7 +58,8 @@ public class CertificacionController {
      * @return inscripcion con asistencia
      */
     @PostMapping("/asistencias")
-    @PreAuthorize("@permisos.esPersonal(authentication)")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) "
+            + "or @accesoInstructor.dictaCodigoQr(authentication, #p0.codigoQr())")
     public InscripcionResponse registrarAsistencia(@Valid @RequestBody AsistenciaRequest solicitud) {
         return servicio.registrarAsistencia(solicitud.codigoQr());
     }
@@ -65,7 +72,7 @@ public class CertificacionController {
      * @return inscripcion calificada (con certificado si aprobo)
      */
     @PostMapping("/inscripciones/{idInscripcion}/evaluacion")
-    @PreAuthorize("@permisos.esPersonal(authentication)")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @accesoInstructor.dictaInscripcion(authentication, #p0)")
     public InscripcionResponse calificar(@PathVariable("idInscripcion") Long idInscripcion,
                                          @Valid @RequestBody EvaluacionRequest solicitud) {
         return servicio.calificar(idInscripcion, solicitud.notaTeorica(), solicitud.notaPractica());
@@ -75,10 +82,11 @@ public class CertificacionController {
      * Verificacion publica de un certificado.
      *
      * @param numero numero del certificado
+     * @param peticion peticion HTTP, para limitar las consultas por origen
      * @return resultado de la verificacion
      */
     @GetMapping("/certificados/{numero}/verificacion")
-    public VerificacionResponse verificar(@PathVariable("numero") String numero) {
-        return servicio.verificar(numero);
+    public VerificacionResponse verificar(@PathVariable("numero") String numero, HttpServletRequest peticion) {
+        return limite.consultar(peticion.getRemoteAddr(), () -> servicio.verificar(numero));
     }
 }
