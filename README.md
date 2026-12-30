@@ -29,7 +29,7 @@ El módulo se construyó a partir de los artefactos del proyecto:
 | Almacenamiento de datos | MySQL 8 (InnoDB) en producción; H2 en memoria para desarrollo y pruebas; acceso con JPA/Hibernate |
 | Construcción y dependencias | Maven |
 | Pruebas | JUnit 5, Mockito, MockMvc |
-| Seguridad | BCrypt (`spring-security-crypto`) para el hash de las contraseñas de los datos de demostración |
+| Seguridad | Spring Security con token JWT, permisos por rol y BCrypt para las contraseñas |
 | Control de versiones | Git (local) y GitHub (remoto), con Git Flow simplificado |
 
 ## 3. Estructura del proyecto
@@ -83,7 +83,6 @@ Se cargan los 4 roles y estos datos de demostración (contraseña de todos: `Sig
 | 3 | maria.perez@correo.com | ASISTENTE |
 | 4 | juan.gomez@correo.com | ASISTENTE |
 
-La consola de H2 queda en `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:sigre_dev`, usuario `sa`, sin contraseña).
 
 ### Opción B: MySQL
 
@@ -98,6 +97,25 @@ mvn spring-boot:run
 ```
 
 La API queda en `http://localhost:8080/api`.
+
+### Opción C: MySQL con el historial real de E.C.M.
+
+Los Excel y los archivos depurados tienen datos personales (Ley 1581 de 2012): se guardan fuera del repositorio.
+
+1. Depurar los Excel (requiere Python y `openpyxl`). Deja `historial.tsv` y `por_revisar.csv` en la carpeta indicada:
+
+```bash
+python herramientas/depurar_historial.py <registro_alturas.xlsx> <registro_confinados.xlsx> ../datos_privados
+```
+
+2. Iniciar el backend con una base nueva, sin datos de demostración. El administrador solo se crea si no hay usuarios, y repetir la importación no duplica filas:
+
+```bash
+export DB_USER=root DB_PASSWORD=su_contraseña
+export SIGRE_JWT_SECRETO=texto_aleatorio_de_32_caracteres_o_mas
+export SIGRE_ADMIN_CORREO=correo_del_administrador SIGRE_ADMIN_CLAVE=clave_de_12_caracteres_o_mas
+mvn spring-boot:run -Dspring-boot.run.arguments=--sigre.importar-historial=../datos_privados/historial.tsv
+```
 
 ### Ejecutar las pruebas
 
@@ -123,6 +141,20 @@ mvn test
 | POST | `/api/asistencias` | Registrar asistencia con el código QR `SIGRE-INS-{idInscripcion}-{idUsuario}` (RF-03) | 200, 400, 404, 409 |
 | POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
 | GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404 |
+
+**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo.
+
+| Método | Ruta | Descripción | Acceso |
+|---|---|---|---|
+| POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas; 5 fallos bloquean el correo 15 minutos | Público |
+| POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento }`; deben coincidir los dos | Público |
+| GET | `/api/participantes?buscar=&pagina=&tamano=` | Directorio de personas certificadas | Administrador, coordinador |
+| GET | `/api/participantes/{id}/certificaciones` | Certificaciones de una persona | Administrador, coordinador |
+| GET | `/api/usuarios/{id}/certificaciones` | Mis certificaciones | El mismo usuario, administrador, coordinador |
+| GET | `/api/certificaciones?programa=&estado=&numero=` | Registro de certificaciones | Administrador, coordinador |
+| GET | `/api/certificaciones/{id}` | Datos para el diploma | Administrador, coordinador |
+| PATCH | `/api/certificaciones/{id}/estado` | Resolver una fila dudosa o anular: `{ estado, observacion }` | Administrador, coordinador |
+| GET, PUT | `/api/empresas`, `/api/empresas/{id}` | Consultar empresas y completar NIT y representante legal | Administrador, coordinador |
 
 Ejemplo de cuerpo para crear o editar un curso:
 
@@ -157,7 +189,7 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 
 ### Alcance y trabajo posterior
 
-Este módulo no incluye, por pertenecer a otros módulos del backlog: registro y login con JWT/2FA (HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni el diseño del certificado en PDF. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. Mientras el módulo de autenticación no exista, el asistente se identifica en la inscripción con su `idUsuario`; después se tomará del token JWT.
+Este módulo no incluye, por pertenecer a otros módulos del backlog: registro de cuentas y segundo factor (parte de HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni el diseño del certificado en PDF. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. El inicio de sesión con JWT y el registro histórico de certificaciones se agregaron en la versión 1.2.0.
 
 ## 7. Estándares de codificación aplicados
 

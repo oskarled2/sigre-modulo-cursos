@@ -10,6 +10,8 @@ public enum TipoDocumento {
     CE,
     /** Permiso por proteccion temporal. */
     PPT,
+    /** Permiso especial de permanencia. */
+    PEP,
     /** Pasaporte. */
     PASAPORTE
 }

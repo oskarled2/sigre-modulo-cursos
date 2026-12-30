@@ -5,6 +5,7 @@ import com.ecm.sigre.cursos.dto.InscripcionResponse;
 import com.ecm.sigre.cursos.service.InscripcionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,6 +47,7 @@ public class InscripcionController {
      * @return inscripcion registrada
      */
     @PostMapping("/cursos/{idCurso}/inscripciones")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @permisos.esElMismo(authentication, #p1.idUsuario())")
     public ResponseEntity<InscripcionResponse> inscribir(@PathVariable("idCurso") Long idCurso,
                                                          @Valid @RequestBody InscripcionRequest solicitud) {
         InscripcionResponse creada = servicio.inscribir(idCurso, solicitud.idUsuario());
@@ -63,6 +65,7 @@ public class InscripcionController {
      * @return inscripciones del curso
      */
     @GetMapping("/cursos/{idCurso}/inscripciones")
+    @PreAuthorize("@permisos.esPersonal(authentication)")
     public List<InscripcionResponse> listarPorCurso(@PathVariable("idCurso") Long idCurso) {
         return servicio.listarPorCurso(idCurso);
     }
@@ -74,6 +77,7 @@ public class InscripcionController {
      * @return inscripciones del usuario
      */
     @GetMapping("/usuarios/{idUsuario}/inscripciones")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @permisos.esElMismo(authentication, #p0)")
     public List<InscripcionResponse> listarPorUsuario(@PathVariable("idUsuario") Long idUsuario) {
         return servicio.listarPorUsuario(idUsuario);
     }
@@ -85,6 +89,7 @@ public class InscripcionController {
      * @return inscripcion cancelada
      */
     @PatchMapping("/inscripciones/{idInscripcion}/cancelar")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @inscripcionService.perteneceA(#p0, authentication.name)")
     public InscripcionResponse cancelar(@PathVariable("idInscripcion") Long idInscripcion) {
         return servicio.cancelar(idInscripcion);
     }

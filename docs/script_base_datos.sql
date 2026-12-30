@@ -79,5 +79,76 @@ CREATE TABLE IF NOT EXISTS inscripcion (
         ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Registro de certificaciones de E.C.M. (version 1.2.0)
+CREATE TABLE IF NOT EXISTS `nivel_formacion` (
+  `id_nivel` bigint NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(40) NOT NULL,
+  `duracion_horas` int DEFAULT NULL,
+  `nombre` varchar(150) NOT NULL,
+  `programa` varchar(20) NOT NULL,
+  `resolucion` varchar(80) NOT NULL,
+  `vigencia_meses` int DEFAULT NULL,
+  PRIMARY KEY (`id_nivel`),
+  UNIQUE KEY `UK_1xubp77ci8u9bx4tpo0of8pp5` (`codigo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `empresa` (
+  `id_empresa` bigint NOT NULL AUTO_INCREMENT,
+  `clave` varchar(150) NOT NULL,
+  `nit` varchar(20) DEFAULT NULL,
+  `nombre` varchar(200) NOT NULL,
+  `representante_legal` varchar(150) DEFAULT NULL,
+  PRIMARY KEY (`id_empresa`),
+  UNIQUE KEY `UK_ihkcoqh5fdjlaag9r159a7ipn` (`clave`),
+  UNIQUE KEY `UK_a344uhvvn5iuti0u46a2e8no9` (`nit`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `participante` (
+  `id_participante` bigint NOT NULL AUTO_INCREMENT,
+  `fecha_nacimiento` date DEFAULT NULL,
+  `genero` varchar(1) DEFAULT NULL,
+  `nivel_educativo` varchar(60) DEFAULT NULL,
+  `numero_documento` varchar(20) NOT NULL,
+  `pais_nacimiento` varchar(60) DEFAULT NULL,
+  `primer_apellido` varchar(60) NOT NULL,
+  `primer_nombre` varchar(60) NOT NULL,
+  `segundo_apellido` varchar(60) DEFAULT NULL,
+  `segundo_nombre` varchar(60) DEFAULT NULL,
+  `tipo_documento` varchar(10) NOT NULL,
+  PRIMARY KEY (`id_participante`),
+  UNIQUE KEY `UK_k3gj3cj62ep68dfa9yf2jik7k` (`numero_documento`),
+  KEY `ix_participante_apellido` (`primer_apellido`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS `registro_certificacion` (
+  `id_registro` bigint NOT NULL AUTO_INCREMENT,
+  `area_trabajo` varchar(60) DEFAULT NULL,
+  `arl` varchar(80) DEFAULT NULL,
+  `cargo` varchar(100) DEFAULT NULL,
+  `clave_origen` varchar(60) NOT NULL,
+  `consecutivo` int NOT NULL,
+  `empleador` varchar(150) DEFAULT NULL,
+  `entrenador` varchar(100) DEFAULT NULL,
+  `estado` varchar(20) NOT NULL,
+  `fecha_fin` date DEFAULT NULL,
+  `fecha_inicio` date DEFAULT NULL,
+  `numero_registro` varchar(20) NOT NULL,
+  `observacion` varchar(300) DEFAULT NULL,
+  `programa` varchar(20) NOT NULL,
+  `sector` varchar(60) DEFAULT NULL,
+  `id_empresa` bigint DEFAULT NULL,
+  `id_nivel` bigint DEFAULT NULL,
+  `id_participante` bigint DEFAULT NULL,
+  PRIMARY KEY (`id_registro`),
+  UNIQUE KEY `UK_79q3hgih4okb9j7u1y8qw5q6w` (`clave_origen`),
+  KEY `ix_registro_numero` (`programa`,`consecutivo`),
+  KEY `FK4t5xu26e4klmqurfcd58ojcpi` (`id_empresa`),
+  KEY `FK1wqs5xo1ctnqxjse3l23lck0e` (`id_nivel`),
+  KEY `FKbmo7odivmkjvyjgyw2kkeynb8` (`id_participante`),
+  CONSTRAINT `FK1wqs5xo1ctnqxjse3l23lck0e` FOREIGN KEY (`id_nivel`) REFERENCES `nivel_formacion` (`id_nivel`),
+  CONSTRAINT `FK4t5xu26e4klmqurfcd58ojcpi` FOREIGN KEY (`id_empresa`) REFERENCES `empresa` (`id_empresa`),
+  CONSTRAINT `FKbmo7odivmkjvyjgyw2kkeynb8` FOREIGN KEY (`id_participante`) REFERENCES `participante` (`id_participante`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Roles del sistema (la aplicacion tambien los crea al iniciar si no existen)
 INSERT IGNORE INTO rol (nombre_rol) VALUES ('ADMIN'), ('COORDINADOR'), ('INSTRUCTOR'), ('ASISTENTE');

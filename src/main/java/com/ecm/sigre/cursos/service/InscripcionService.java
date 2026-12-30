@@ -193,4 +193,12 @@ public class InscripcionService {
                     "Solo los usuarios con rol ASISTENTE pueden inscribirse a un curso");
         }
     }
+
+    /** Indica si la inscripcion es del usuario; se usa para autorizar la cancelacion. */
+    @Transactional(readOnly = true)
+    public boolean perteneceA(Long idInscripcion, String idUsuario) {
+        return inscripcionRepositorio.findById(idInscripcion)
+                .map(i -> i.getUsuario().getId().toString().equals(idUsuario))
+                .orElse(false);
+    }
 }
