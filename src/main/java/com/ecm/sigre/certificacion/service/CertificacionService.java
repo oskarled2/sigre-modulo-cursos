@@ -13,6 +13,7 @@ import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.model.ReglasTsa;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
+import com.ecm.sigre.ficha.service.FichaService;
 import com.ecm.sigre.usuarios.repository.AfiliacionArlRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class CertificacionService {
     private final InscripcionRepository inscripcionRepositorio;
     private final CertificadoRepository certificadoRepositorio;
     private final AfiliacionArlRepository afiliacionRepositorio;
+    private final FichaService fichas;
     private final Clock reloj;
 
     /**
@@ -41,15 +43,18 @@ public class CertificacionService {
      * @param inscripcionRepositorio repositorio de inscripciones
      * @param certificadoRepositorio repositorio de certificados
      * @param afiliacionRepositorio  repositorio de afiliaciones a ARL
+     * @param fichas                 fichas de inscripcion, para saber si el participante puede ingresar
      * @param reloj                  reloj (se reemplaza en las pruebas)
      */
     public CertificacionService(InscripcionRepository inscripcionRepositorio,
                                 CertificadoRepository certificadoRepositorio,
                                 AfiliacionArlRepository afiliacionRepositorio,
+                                FichaService fichas,
                                 Clock reloj) {
         this.inscripcionRepositorio = inscripcionRepositorio;
         this.certificadoRepositorio = certificadoRepositorio;
         this.afiliacionRepositorio = afiliacionRepositorio;
+        this.fichas = fichas;
         this.reloj = reloj;
     }
 
@@ -71,14 +76,15 @@ public class CertificacionService {
     /**
      * Registra la asistencia leyendo el codigo QR del participante (RF-03).
      *
-     * @param codigoQr texto del QR
+     * @param codigoQr             texto del QR
+     * @param loRegistraElPersonal si lo registra la administracion y no el instructor
      * @return la inscripcion con la asistencia registrada
      */
     @Transactional
-    public InscripcionResponse registrarAsistencia(String codigoQr) {
+    public InscripcionResponse registrarAsistencia(String codigoQr, boolean loRegistraElPersonal) {
         long[] leido = ReglasTsa.leerCodigoQr(codigoQr)
                 .orElseThrow(() -> new ReglaNegocioException(HttpStatus.BAD_REQUEST, "El codigo no es un QR de SIGRE"));
-        Inscripcion inscripcion = inscripcionRepositorio.findById(leido[0])
+        Inscripcion inscripcion = inscripcionRepositorio.buscarPorIdConBloqueo(leido[0])
                 .filter(i -> i.getUsuario().getId() == leido[1])
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe la inscripcion del codigo"));
         if (!inscripcion.estaActiva()) {
@@ -92,6 +98,7 @@ public class CertificacionService {
             throw new ReglaNegocioException(HttpStatus.CONFLICT,
                     "La asistencia de " + inscripcion.getUsuario().nombreCompleto() + " ya estaba registrada");
         }
+        fichas.exigirIngreso(inscripcion.getId(), loRegistraElPersonal);
         inscripcion.registrarAsistencia(LocalDateTime.now(reloj));
         return InscripcionResponse.desde(inscripcionRepositorio.save(inscripcion));
     }
@@ -106,7 +113,7 @@ public class CertificacionService {
      */
     @Transactional
     public InscripcionResponse calificar(Long idInscripcion, BigDecimal teorica, BigDecimal practica) {
-        Inscripcion inscripcion = inscripcionRepositorio.findById(idInscripcion)
+        Inscripcion inscripcion = inscripcionRepositorio.buscarPorIdConBloqueo(idInscripcion)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe una inscripcion con id " + idInscripcion));
         if (inscripcion.getAsistencia() == null) {

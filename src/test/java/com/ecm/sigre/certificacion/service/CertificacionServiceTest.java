@@ -11,6 +11,7 @@ import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
+import com.ecm.sigre.ficha.service.FichaService;
 import com.ecm.sigre.usuarios.model.Rol;
 import com.ecm.sigre.usuarios.model.TipoDocumento;
 import com.ecm.sigre.usuarios.model.Usuario;
@@ -58,12 +59,16 @@ class CertificacionServiceTest {
     @Mock
     private AfiliacionArlRepository afiliacionRepositorio;
 
+    @Mock
+    private FichaService fichas;
+
     private CertificacionService servicio;
     private Inscripcion inscripcion;
 
     @BeforeEach
     void preparar() {
-        servicio = new CertificacionService(inscripcionRepositorio, certificadoRepositorio, afiliacionRepositorio, RELOJ);
+        servicio = new CertificacionService(inscripcionRepositorio, certificadoRepositorio, afiliacionRepositorio,
+                fichas, RELOJ);
         CursoEvento curso = new CursoEvento();
         curso.setNombre("Trabajo Seguro en Alturas - Nivel Avanzado");
         curso.setDuracionHoras(40);
@@ -89,10 +94,10 @@ class CertificacionServiceTest {
 
     @Test
     void registrarAsistenciaDebeAceptarElQrDeUnCursoQueYaInicio() {
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         guardarDevuelveLoMismo();
 
-        InscripcionResponse r = servicio.registrarAsistencia("SIGRE-INS-7-3");
+        InscripcionResponse r = servicio.registrarAsistencia("SIGRE-INS-7-3", false);
 
         assertEquals(LocalDateTime.now(RELOJ), r.asistencia());
     }
@@ -100,10 +105,10 @@ class CertificacionServiceTest {
     @Test
     void registrarAsistenciaDebeRechazarUnaSegundaLectura() {
         inscripcion.registrarAsistencia(LocalDateTime.now(RELOJ));
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
         ReglaNegocioException e = assertThrows(ReglaNegocioException.class,
-                () -> servicio.registrarAsistencia("SIGRE-INS-7-3"));
+                () -> servicio.registrarAsistencia("SIGRE-INS-7-3", false));
 
         assertEquals(HttpStatus.CONFLICT, e.getEstado());
     }
@@ -111,21 +116,21 @@ class CertificacionServiceTest {
     @Test
     void registrarAsistenciaDebeRechazarTextoQueNoEsQrDeSigre() {
         ReglaNegocioException e = assertThrows(ReglaNegocioException.class,
-                () -> servicio.registrarAsistencia("hola"));
+                () -> servicio.registrarAsistencia("hola", false));
 
         assertEquals(HttpStatus.BAD_REQUEST, e.getEstado());
     }
 
     @Test
     void registrarAsistenciaDebeRechazarQrDeOtroUsuario() {
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
-        assertThrows(RecursoNoEncontradoException.class, () -> servicio.registrarAsistencia("SIGRE-INS-7-99"));
+        assertThrows(RecursoNoEncontradoException.class, () -> servicio.registrarAsistencia("SIGRE-INS-7-99", false));
     }
 
     @Test
     void calificarDebeExigirAsistencia() {
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
 
         ReglaNegocioException e = assertThrows(ReglaNegocioException.class,
                 () -> servicio.calificar(7L, BigDecimal.valueOf(8), BigDecimal.valueOf(8)));
@@ -136,7 +141,7 @@ class CertificacionServiceTest {
     @Test
     void calificarConNotaAprobatoriaDebeEmitirCertificadoFirmado() {
         inscripcion.registrarAsistencia(LocalDateTime.now(RELOJ));
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         when(certificadoRepositorio.count()).thenReturn(1L);
         when(certificadoRepositorio.save(any(Certificado.class))).thenAnswer(i -> i.getArgument(0));
         guardarDevuelveLoMismo();
@@ -154,7 +159,7 @@ class CertificacionServiceTest {
     @Test
     void calificarConNotaMenorASieteNoDebeEmitirCertificado() {
         inscripcion.registrarAsistencia(LocalDateTime.now(RELOJ));
-        when(inscripcionRepositorio.findById(7L)).thenReturn(Optional.of(inscripcion));
+        when(inscripcionRepositorio.buscarPorIdConBloqueo(7L)).thenReturn(Optional.of(inscripcion));
         guardarDevuelveLoMismo();
 
         InscripcionResponse r = servicio.calificar(7L, BigDecimal.valueOf(6), BigDecimal.valueOf(7));

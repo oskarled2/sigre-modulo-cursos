@@ -7,9 +7,11 @@ import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.service.CertificacionService;
 import com.ecm.sigre.cursos.dto.InscripcionResponse;
 import com.ecm.sigre.seguridad.LimiteConsultaPublica;
+import com.ecm.sigre.seguridad.Permisos;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,16 +28,20 @@ public class CertificacionController {
 
     private final CertificacionService servicio;
     private final LimiteConsultaPublica limite;
+    private final Permisos permisos;
 
     /**
      * Crea el controlador con su servicio.
      *
      * @param servicio servicio de certificacion
      * @param limite   limite de las consultas publicas
+     * @param permisos reglas de acceso
      */
-    public CertificacionController(CertificacionService servicio, LimiteConsultaPublica limite) {
+    public CertificacionController(CertificacionService servicio, LimiteConsultaPublica limite,
+                                   Permisos permisos) {
         this.servicio = servicio;
         this.limite = limite;
+        this.permisos = permisos;
     }
 
     /**
@@ -55,13 +61,15 @@ public class CertificacionController {
      * Registra la asistencia con el codigo QR.
      *
      * @param solicitud codigo QR leido
+     * @param sesion    sesion de quien registra
      * @return inscripcion con asistencia
      */
     @PostMapping("/asistencias")
     @PreAuthorize("@permisos.esAdministrativo(authentication) "
             + "or @accesoInstructor.dictaCodigoQr(authentication, #p0.codigoQr())")
-    public InscripcionResponse registrarAsistencia(@Valid @RequestBody AsistenciaRequest solicitud) {
-        return servicio.registrarAsistencia(solicitud.codigoQr());
+    public InscripcionResponse registrarAsistencia(@Valid @RequestBody AsistenciaRequest solicitud,
+                                                   Authentication sesion) {
+        return servicio.registrarAsistencia(solicitud.codigoQr(), permisos.esAdministrativo(sesion));
     }
 
     /**

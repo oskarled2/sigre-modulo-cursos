@@ -1,5 +1,6 @@
 package com.ecm.sigre.ficha.controller;
 
+import com.ecm.sigre.ficha.dto.ConsumoRequest;
 import com.ecm.sigre.ficha.dto.FichaRequest;
 import com.ecm.sigre.ficha.dto.FichaResponse;
 import com.ecm.sigre.ficha.dto.RequisitosRequest;
@@ -74,6 +75,14 @@ public class FichaController {
     public SaludResponse guardarSalud(@PathVariable("id") Long id, @Valid @RequestBody SaludRequest solicitud,
                                       Authentication sesion) {
         return servicio.guardarSalud(id, solicitud, Permisos.idUsuario(sesion));
+    }
+
+    /** Declaracion de consumo en las ultimas 24 horas, que se pide el dia de la capacitacion. */
+    @PutMapping("/inscripciones/{id}/ficha/salud/consumo")
+    @PreAuthorize(DUENO_O_ADMINISTRATIVO)
+    public SaludResponse declararConsumo(@PathVariable("id") Long id, @Valid @RequestBody ConsumoRequest solicitud,
+                                         Authentication sesion) {
+        return servicio.declararConsumo(id, solicitud, Permisos.idUsuario(sesion));
     }
 
     @DeleteMapping("/inscripciones/{id}/ficha/salud")

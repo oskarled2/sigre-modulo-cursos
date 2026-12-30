@@ -12,7 +12,7 @@ import java.time.Clock;
 public class RelojConfig {
 
     /**
-     * Reloj de la zona horaria del servidor.
+     * Reloj en la hora de Colombia, que fija {@link com.ecm.sigre.SigreApplication}.
      *
      * @return reloj del sistema
      */
