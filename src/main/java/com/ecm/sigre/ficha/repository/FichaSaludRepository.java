@@ -10,5 +10,8 @@ public interface FichaSaludRepository extends JpaRepository<FichaSalud, Long> {
 
     Optional<FichaSalud> findByFichaInscripcionId(Long idInscripcion);
 
+    /** Registro mas reciente, para comprobar la llave al arrancar. */
+    Optional<FichaSalud> findFirstByOrderByIdDesc();
+
     boolean existsByFichaInscripcionId(Long idInscripcion);
 }

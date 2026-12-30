@@ -33,13 +33,15 @@ public class FichaService {
     private final InscripcionRepository inscripciones;
     private final FichaInscripcionRepository fichas;
     private final FichaSaludRepository salud;
+    private final CifradorSalud cifrador;
     private final Clock reloj;
 
     public FichaService(InscripcionRepository inscripciones, FichaInscripcionRepository fichas,
-                        FichaSaludRepository salud, Clock reloj) {
+                        FichaSaludRepository salud, CifradorSalud cifrador, Clock reloj) {
         this.inscripciones = inscripciones;
         this.fichas = fichas;
         this.salud = salud;
+        this.cifrador = cifrador;
         this.reloj = reloj;
     }
 
@@ -72,7 +74,8 @@ public class FichaService {
 
     /** Consulta los datos de salud. */
     public SaludResponse obtenerSalud(Long idInscripcion) {
-        return SaludResponse.desde(buscarSalud(idInscripcion));
+        FichaSalud datos = buscarSalud(idInscripcion);
+        return SaludResponse.desde(datos, cifrador.descifrar(datos.getFicha().getId(), datos.getDatosCifrados()));
     }
 
     /**
@@ -89,8 +92,8 @@ public class FichaService {
         if (esElParticipante || existente.isEmpty()) {
             registrarAutorizacion(datos, solicitud, esElParticipante, idUsuario);
         }
-        datos.actualizar(solicitud);
-        return SaludResponse.desde(salud.save(datos));
+        datos.actualizar(cifrador.cifrar(ficha.getId(), solicitud.datos()));
+        return SaludResponse.desde(salud.save(datos), solicitud.datos());
     }
 
     /** Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. */

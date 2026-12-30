@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
         "spring.datasource.url=jdbc:h2:mem:sigre_admin;MODE=MySQL",
         "sigre.datos-demo=false",
         "sigre.jwt.secreto=secreto-ficticio-solo-para-pruebas-1234",
+        "sigre.salud.llave=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "sigre.admin.correo=primero@correo.com",
         "sigre.admin.clave=Clave'Ficticia'2026"})
 @ActiveProfiles("dev")

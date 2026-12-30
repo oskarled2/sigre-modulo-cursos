@@ -151,7 +151,7 @@ CREATE TABLE IF NOT EXISTS `registro_certificacion` (
   CONSTRAINT `FKbmo7odivmkjvyjgyw2kkeynb8` FOREIGN KEY (`id_participante`) REFERENCES `participante` (`id_participante`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- Ficha de inscripcion. ficha_salud guarda datos sensibles (Ley 1581 de 2012).
+-- Ficha de inscripcion. ficha_salud guarda datos sensibles cifrados (Ley 1581 de 2012).
 CREATE TABLE IF NOT EXISTS `ficha_inscripcion` (
   `id_ficha` bigint NOT NULL AUTO_INCREMENT,
   `afp` varchar(80) DEFAULT NULL,
@@ -184,21 +184,11 @@ CREATE TABLE IF NOT EXISTS `ficha_requisito` (
 
 CREATE TABLE IF NOT EXISTS `ficha_salud` (
   `id_ficha_salud` bigint NOT NULL AUTO_INCREMENT,
-  `alergias` varchar(300) DEFAULT NULL,
-  `consumio_alcohol_24h` bit(1) DEFAULT NULL,
-  `consumio_sustancias_24h` bit(1) DEFAULT NULL,
-  `enfermedades_actuales` varchar(300) DEFAULT NULL,
-  `examen_medico_apto` bit(1) DEFAULT NULL,
-  `factor_rh` varchar(1) DEFAULT NULL,
+  `datos_cifrados` text NOT NULL,
   `fecha_autorizacion` datetime(6) NOT NULL,
   `fecha_registro` datetime(6) NOT NULL,
-  `grupo_sanguineo` varchar(2) DEFAULT NULL,
   `id_usuario_registro` bigint NOT NULL,
-  `lesiones_recientes` varchar(300) DEFAULT NULL,
-  `medicamentos` varchar(300) DEFAULT NULL,
   `medio_autorizacion` varchar(20) NOT NULL,
-  `tiene_alergias` bit(1) DEFAULT NULL,
-  `toma_medicamentos` bit(1) DEFAULT NULL,
   `version_autorizacion` varchar(20) NOT NULL,
   `id_ficha` bigint NOT NULL,
   PRIMARY KEY (`id_ficha_salud`),

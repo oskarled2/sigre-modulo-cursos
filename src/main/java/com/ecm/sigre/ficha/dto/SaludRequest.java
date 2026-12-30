@@ -1,5 +1,6 @@
 package com.ecm.sigre.ficha.dto;
 
+import com.ecm.sigre.ficha.model.DatosSalud;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.PastOrPresent;
@@ -29,6 +30,12 @@ public record SaludRequest(
         Boolean examenMedicoApto,
         Boolean consumioAlcohol24h,
         Boolean consumioSustancias24h) {
+
+    /** Solo las respuestas de salud, sin la autorizacion. */
+    public DatosSalud datos() {
+        return new DatosSalud(grupoSanguineo, factorRh, tieneAlergias, alergias, tomaMedicamentos, medicamentos,
+                lesionesRecientes, enfermedadesActuales, examenMedicoApto, consumioAlcohol24h, consumioSustancias24h);
+    }
 
     @JsonIgnore
     @AssertTrue(message = "Escribe cuales alergias, o deja el campo vacio si no tiene")
