@@ -65,7 +65,7 @@ public class InscripcionController {
      * @return inscripciones del curso
      */
     @GetMapping("/cursos/{idCurso}/inscripciones")
-    @PreAuthorize("@permisos.esPersonal(authentication)")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @accesoInstructor.dictaCurso(authentication, #p0)")
     public List<InscripcionResponse> listarPorCurso(@PathVariable("idCurso") Long idCurso) {
         return servicio.listarPorCurso(idCurso);
     }

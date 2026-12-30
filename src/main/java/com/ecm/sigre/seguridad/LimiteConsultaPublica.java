@@ -1,0 +1,55 @@
+package com.ecm.sigre.seguridad;
+
+import com.ecm.sigre.common.exception.RecursoNoEncontradoException;
+import com.ecm.sigre.common.exception.ReglaNegocioException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.function.Supplier;
+
+/** Frena a quien prueba numeros o documentos en las verificaciones publicas. */
+@Component
+public class LimiteConsultaPublica {
+
+    static final int CONSULTAS_POR_ORIGEN = 30;
+    static final int FALLOS_POR_DOCUMENTO = 10;
+    private static final int CAPACIDAD = 10_000;
+    private static final Duration VENTANA = Duration.ofMinutes(15);
+
+    private final ContadorIntentos origenes;
+    private final ContadorIntentos documentos;
+
+    public LimiteConsultaPublica(Clock reloj) {
+        this.origenes = new ContadorIntentos(CONSULTAS_POR_ORIGEN, CAPACIDAD, VENTANA, reloj);
+        this.documentos = new ContadorIntentos(FALLOS_POR_DOCUMENTO, CAPACIDAD, VENTANA, reloj);
+    }
+
+    /** Cuenta la consulta de una direccion IP y la rechaza si ya hizo demasiadas. */
+    public <T> T consultar(String origen, Supplier<T> consulta) {
+        exigir(origenes, origen);
+        origenes.sumar(origen);
+        return consulta.get();
+    }
+
+    /** Ademas del origen, limita los intentos fallidos contra un mismo documento. */
+    public <T> T consultar(String origen, String documento, Supplier<T> consulta) {
+        String llave = documento.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        exigir(documentos, llave);
+        try {
+            return consultar(origen, consulta);
+        } catch (RecursoNoEncontradoException ex) {
+            documentos.sumar(llave);
+            throw ex;
+        }
+    }
+
+    private static void exigir(ContadorIntentos contador, String clave) {
+        if (contador.alcanzoElMaximo(clave)) {
+            throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Demasiadas consultas. Espera 15 minutos");
+        }
+    }
+}

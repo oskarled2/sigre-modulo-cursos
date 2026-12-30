@@ -129,4 +129,18 @@ class RegistroHistoricoTest {
                         .content("{\"nombre\":\"X\",\"nit\":\"abc\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void siElNumeroExisteEnLosDosProgramasDebePedirElPrograma() throws Exception {
+        importar();
+        jdbc.update("update registro_certificacion set consecutivo = 90001 where numero_registro = 'ECM9001'");
+        String cuerpo = consulta("ECM90001", "1000000901");
+        mvc.perform(post("/api/certificaciones/verificacion").contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/certificaciones/verificacion").contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo.replace("}", ",\"programa\":\"CONFINADOS\"}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.numeroRegistro").value("ECM9001"));
+    }
 }

@@ -11,6 +11,8 @@ import com.ecm.sigre.registro.dto.VerificacionRegistroResponse;
 import com.ecm.sigre.registro.model.EstadoCertificacion;
 import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.registro.service.RegistroService;
+import com.ecm.sigre.seguridad.LimiteConsultaPublica;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +33,11 @@ import java.util.List;
 public class RegistroController {
 
     private final RegistroService servicio;
+    private final LimiteConsultaPublica limite;
 
-    public RegistroController(RegistroService servicio) {
+    public RegistroController(RegistroService servicio, LimiteConsultaPublica limite) {
         this.servicio = servicio;
+        this.limite = limite;
     }
 
     @GetMapping("/participantes")
@@ -82,8 +86,10 @@ public class RegistroController {
 
     /** Publica. Es POST para que el documento no quede en la direccion ni en los historiales. */
     @PostMapping("/certificaciones/verificacion")
-    public VerificacionRegistroResponse verificar(@Valid @RequestBody VerificacionRegistroRequest solicitud) {
-        return servicio.verificar(solicitud.numeroRegistro(), solicitud.numeroDocumento());
+    public VerificacionRegistroResponse verificar(@Valid @RequestBody VerificacionRegistroRequest solicitud,
+                                                  HttpServletRequest peticion) {
+        return limite.consultar(peticion.getRemoteAddr(), solicitud.numeroDocumento(), () -> servicio.verificar(
+                solicitud.numeroRegistro(), solicitud.numeroDocumento(), solicitud.programa()));
     }
 
     @GetMapping("/empresas")

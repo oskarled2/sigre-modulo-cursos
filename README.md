@@ -142,12 +142,12 @@ mvn test
 | POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
 | GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404 |
 
-**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo.
+**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.
 
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
 | POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas; 5 fallos bloquean el correo 15 minutos | Público |
-| POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento }`; deben coincidir los dos | Público |
+| POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento, programa }`; deben coincidir número y documento. `programa` es opcional y se pide (409) si el número existe en alturas y en confinados | Público |
 | GET | `/api/participantes?buscar=&pagina=&tamano=` | Directorio de personas certificadas | Administrador, coordinador |
 | GET | `/api/participantes/{id}/certificaciones` | Certificaciones de una persona | Administrador, coordinador |
 | GET | `/api/usuarios/{id}/certificaciones` | Mis certificaciones | El mismo usuario, administrador, coordinador |

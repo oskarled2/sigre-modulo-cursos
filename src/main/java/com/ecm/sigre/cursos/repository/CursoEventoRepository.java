@@ -30,4 +30,7 @@ public interface CursoEventoRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CursoEvento c where c.id = :id")
     Optional<CursoEvento> buscarPorIdConBloqueo(@Param("id") Long id);
+
+    /** Indica si el curso esta a cargo del instructor con esa cuenta. */
+    boolean existsByIdAndInstructorUsuarioId(Long idCurso, Long idUsuarioInstructor);
 }

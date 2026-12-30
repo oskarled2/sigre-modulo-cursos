@@ -15,9 +15,9 @@ public class Permisos {
         return tieneRol(sesion, Set.of("ROLE_ADMIN", "ROLE_COORDINADOR"));
     }
 
-    /** Administrador, coordinador o instructor. */
-    public boolean esPersonal(Authentication sesion) {
-        return esAdministrativo(sesion) || tieneRol(sesion, Set.of("ROLE_INSTRUCTOR"));
+    /** Instructor. Para saber si el curso es suyo se usa {@link AccesoInstructor}. */
+    public boolean esInstructor(Authentication sesion) {
+        return tieneRol(sesion, Set.of("ROLE_INSTRUCTOR"));
     }
 
     /** La sesion pertenece al usuario indicado. */

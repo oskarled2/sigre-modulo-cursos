@@ -1,5 +1,6 @@
 package com.ecm.sigre.seguridad;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -14,8 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Pruebas del inicio de sesion y de los permisos por rol, con tokens reales y los datos de demostracion. */
 @SpringBootTest
@@ -28,6 +33,8 @@ class SeguridadApiTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String login(String correo, String clave) {
         return "{\"correo\":\"" + correo + "\",\"clave\":\"" + clave + "\"}";
@@ -106,5 +113,80 @@ class SeguridadApiTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(login("diana.mora@correo.com", "Sigre2026*")))
                 .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void desactivarOCambiarElRolDebeTenerEfectoInmediato() throws Exception {
+        String luis = token("luis.torres@correo.com");
+        mvc.perform(get("/api/participantes").header("Authorization", luis)).andExpect(status().isForbidden());
+        Integer rol = jdbc.queryForObject("select id_rol from usuario where id_usuario = 5", Integer.class);
+        try {
+            jdbc.update("update usuario set id_rol = (select id_rol from rol where nombre_rol = 'COORDINADOR') "
+                    + "where id_usuario = 5");
+            mvc.perform(get("/api/participantes").header("Authorization", luis)).andExpect(status().isOk());
+            jdbc.update("update usuario set activo = false where id_usuario = 5");
+            mvc.perform(get("/api/cursos").header("Authorization", luis)).andExpect(status().isUnauthorized());
+        } finally {
+            jdbc.update("update usuario set activo = true, id_rol = ? where id_usuario = 5", rol);
+        }
+    }
+
+    @Test
+    void elInstructorSoloDebeEntrarASusCursos() throws Exception {
+        // El curso 1 y la inscripcion 1 son del instructor de la cuenta 2; Diana (6) no esta en sus cursos
+        RequestPostProcessor suyo = instructor(2);
+        RequestPostProcessor otro = instructor(99);
+        mvc.perform(get("/api/cursos/1/inscripciones").with(suyo)).andExpect(status().isOk());
+        mvc.perform(get("/api/cursos/1/inscripciones").with(otro)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios/" + MARIA + "/arl").with(suyo)).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios/" + MARIA + "/arl").with(otro)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios/6/arl").with(suyo)).andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/inscripciones/1/evaluacion"), "{\"notaTeorica\":9,\"notaPractica\":9}").with(otro))
+                .andExpect(status().isForbidden());
+        String qr = "{\"codigoQr\":\"SIGRE-INS-1-" + MARIA + "\"}";
+        mvc.perform(json(post("/api/asistencias"), qr).with(otro)).andExpect(status().isForbidden());
+        mvc.perform(json(post("/api/asistencias"), "{\"codigoQr\":\"no es un codigo\"}").with(suyo))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void lasVerificacionesPublicasDebenTenerLimitePorOrigen() throws Exception {
+        for (int i = 0; i < LimiteConsultaPublica.CONSULTAS_POR_ORIGEN; i++) {
+            mvc.perform(get("/api/certificados/NO-" + i + "/verificacion").with(desde("10.0.0.1")))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/api/certificados/NO/verificacion").with(desde("10.0.0.1")))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(get("/api/certificados/NO/verificacion").with(desde("10.0.0.2")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void probarNumerosContraUnDocumentoDebeBloquearseAunqueCambieElOrigen() throws Exception {
+        for (int i = 0; i < LimiteConsultaPublica.FALLOS_POR_DOCUMENTO; i++) {
+            mvc.perform(json(post("/api/certificaciones/verificacion"), verificacion(i, "1000000999"))
+                    .with(desde("10.0.1." + i))).andExpect(status().isNotFound());
+        }
+        mvc.perform(json(post("/api/certificaciones/verificacion"), verificacion(50, "1.000.000.999"))
+                .with(desde("10.0.1.50"))).andExpect(status().isTooManyRequests());
+    }
+
+    private static String verificacion(int numero, String documento) {
+        return "{\"numeroRegistro\":\"ECM" + numero + "\",\"numeroDocumento\":\"" + documento + "\"}";
+    }
+
+    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder peticion, String cuerpo) {
+        return peticion.contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+    }
+
+    private static RequestPostProcessor instructor(long id) {
+        return jwt().jwt(j -> j.subject(String.valueOf(id))).authorities(new SimpleGrantedAuthority("ROLE_INSTRUCTOR"));
+    }
+
+    private static RequestPostProcessor desde(String ip) {
+        return peticion -> {
+            peticion.setRemoteAddr(ip);
+            return peticion;
+        };
     }
 }
