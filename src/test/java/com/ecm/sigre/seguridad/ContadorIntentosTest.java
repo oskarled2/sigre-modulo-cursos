@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.stream.IntStream;
 
 /** Conteo de intentos: tope, ventana y limite de memoria. */
 class ContadorIntentosTest {
@@ -40,33 +41,42 @@ class ContadorIntentosTest {
     @Test
     void debeBloquearAlLlegarAlMaximoYLiberarAlPasarLaVentana() {
         ContadorIntentos c = contador(10);
-        c.sumar("a");
-        c.sumar("a");
-        assertFalse(c.alcanzoElMaximo("a"));
-        c.sumar("a");
-        assertTrue(c.alcanzoElMaximo("a"));
-        ahora = ahora.plus(Duration.ofMinutes(16));
-        assertFalse(c.alcanzoElMaximo("a"));
-        c.sumar("a");
-        assertFalse(c.alcanzoElMaximo("a"));
-    }
-
-    @Test
-    void muchasClavesDistintasNoDebenPasarDeLaCapacidad() {
-        ContadorIntentos c = contador(100);
-        for (int i = 0; i < 5_000; i++) {
-            c.sumar("correo" + i);
+        for (int i = 0; i < 3; i++) {
+            assertTrue(c.intentar("a"));
         }
-        assertEquals(100, c.tamano());
+        assertFalse(c.intentar("a"));
+        ahora = ahora.plus(Duration.ofMinutes(16));
+        assertTrue(c.intentar("a"));
+        assertEquals(1, c.tamano());
     }
 
     @Test
-    void lasCuentasVencidasDebenSalirDeLaMemoria() {
+    void llenarLaMemoriaNoDebeBorrarUnBloqueoVigente() {
         ContadorIntentos c = contador(100);
-        c.sumar("a");
-        c.sumar("b");
-        ahora = ahora.plus(Duration.ofMinutes(16));
-        c.sumar("c");
-        assertEquals(1, c.tamano());
+        for (int i = 0; i < 3; i++) {
+            c.intentar("bloqueada");
+        }
+        for (int i = 0; i < 5_000; i++) {
+            c.intentar("correo" + i);
+        }
+        assertEquals(101, c.tamano());
+        assertFalse(c.intentar("bloqueada"));
+    }
+
+    @Test
+    void unIntentoDevueltoNoDebeContar() {
+        ContadorIntentos c = contador(10);
+        for (int i = 0; i < 10; i++) {
+            assertTrue(c.intentar("a"));
+            c.devolver("a");
+        }
+        assertEquals(0, c.tamano());
+    }
+
+    @Test
+    void losIntentosSimultaneosNoDebenPasarDelMaximo() {
+        ContadorIntentos c = contador(10);
+        long aceptados = IntStream.range(0, 2_000).parallel().filter(i -> c.intentar("a")).count();
+        assertEquals(3, aceptados);
     }
 }

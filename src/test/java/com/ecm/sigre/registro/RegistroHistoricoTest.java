@@ -87,6 +87,9 @@ class RegistroHistoricoTest {
         mvc.perform(post("/api/certificaciones/verificacion").contentType(MediaType.APPLICATION_JSON)
                         .content(consulta("ECM90001", "")))
                 .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/certificaciones/verificacion").contentType(MediaType.APPLICATION_JSON)
+                        .content(consulta("ECM90001", "9".repeat(31))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

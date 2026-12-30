@@ -16,7 +16,7 @@ public class LimiteConsultaPublica {
 
     static final int CONSULTAS_POR_ORIGEN = 30;
     static final int FALLOS_POR_DOCUMENTO = 10;
-    private static final int CAPACIDAD = 10_000;
+    private static final int CAPACIDAD = 100_000;
     private static final Duration VENTANA = Duration.ofMinutes(15);
 
     private final ContadorIntentos origenes;
@@ -30,7 +30,6 @@ public class LimiteConsultaPublica {
     /** Cuenta la consulta de una direccion IP y la rechaza si ya hizo demasiadas. */
     public <T> T consultar(String origen, Supplier<T> consulta) {
         exigir(origenes, origen);
-        origenes.sumar(origen);
         return consulta.get();
     }
 
@@ -38,16 +37,21 @@ public class LimiteConsultaPublica {
     public <T> T consultar(String origen, String documento, Supplier<T> consulta) {
         String llave = documento.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
         exigir(documentos, llave);
+        boolean fallo = false;
         try {
             return consultar(origen, consulta);
         } catch (RecursoNoEncontradoException ex) {
-            documentos.sumar(llave);
+            fallo = true;
             throw ex;
+        } finally {
+            if (!fallo) {
+                documentos.devolver(llave);
+            }
         }
     }
 
     private static void exigir(ContadorIntentos contador, String clave) {
-        if (contador.alcanzoElMaximo(clave)) {
+        if (!contador.intentar(clave)) {
             throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
                     "Demasiadas consultas. Espera 15 minutos");
         }

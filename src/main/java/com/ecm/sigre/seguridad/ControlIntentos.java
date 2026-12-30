@@ -12,17 +12,15 @@ public class ControlIntentos {
     private final ContadorIntentos fallos;
 
     public ControlIntentos(Clock reloj) {
-        this.fallos = new ContadorIntentos(5, 10_000, Duration.ofMinutes(15), reloj);
+        this.fallos = new ContadorIntentos(5, 100_000, Duration.ofMinutes(15), reloj);
     }
 
-    public boolean estaBloqueado(String correo) {
-        return fallos.alcanzoElMaximo(correo);
+    /** Cuenta el intento antes de revisar la clave; devuelve false si el correo esta bloqueado. */
+    public boolean intentar(String correo) {
+        return fallos.intentar(correo);
     }
 
-    public void registrarFallo(String correo) {
-        fallos.sumar(correo);
-    }
-
+    /** Olvida los intentos cuando la clave es correcta. */
     public void limpiar(String correo) {
         fallos.limpiar(correo);
     }

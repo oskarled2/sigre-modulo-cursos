@@ -46,7 +46,7 @@ public class AutenticacionService {
     @Transactional(readOnly = true)
     public SesionResponse iniciar(String correo, String clave) {
         String llave = correo.trim().toLowerCase(Locale.ROOT);
-        if (intentos.estaBloqueado(llave)) {
+        if (!intentos.intentar(llave)) {
             throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
                     "Demasiados intentos fallidos. Espera 15 minutos");
         }
@@ -54,7 +54,6 @@ public class AutenticacionService {
         // Se compara siempre un hash para que el tiempo de respuesta no revele si el correo existe
         boolean claveCorrecta = claves.matches(clave, cuenta.map(Usuario::getPasswordHash).orElse(hashFicticio));
         if (cuenta.isEmpty() || !claveCorrecta || !cuenta.get().isActivo()) {
-            intentos.registrarFallo(llave);
             throw new ReglaNegocioException(HttpStatus.UNAUTHORIZED, "Correo o clave incorrectos");
         }
         intentos.limpiar(llave);
