@@ -1,6 +1,5 @@
 package com.ecm.sigre.ficha.model;
 
-import com.ecm.sigre.ficha.dto.SaludRequest;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,38 +31,9 @@ public class FichaSalud {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private FichaInscripcion ficha;
 
-    @Column(name = "grupo_sanguineo", length = 2)
-    private String grupoSanguineo;
-
-    @Column(name = "factor_rh", length = 1)
-    private String factorRh;
-
-    @Column(name = "tiene_alergias")
-    private Boolean tieneAlergias;
-
-    @Column(name = "alergias", length = 300)
-    private String alergias;
-
-    @Column(name = "toma_medicamentos")
-    private Boolean tomaMedicamentos;
-
-    @Column(name = "medicamentos", length = 300)
-    private String medicamentos;
-
-    @Column(name = "lesiones_recientes", length = 300)
-    private String lesionesRecientes;
-
-    @Column(name = "enfermedades_actuales", length = 300)
-    private String enfermedadesActuales;
-
-    @Column(name = "examen_medico_apto")
-    private Boolean examenMedicoApto;
-
-    @Column(name = "consumio_alcohol_24h")
-    private Boolean consumioAlcohol24h;
-
-    @Column(name = "consumio_sustancias_24h")
-    private Boolean consumioSustancias24h;
+    /** {@link DatosSalud} cifrados por CifradorSalud. */
+    @Column(name = "datos_cifrados", nullable = false, columnDefinition = "text")
+    private String datosCifrados;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "medio_autorizacion", nullable = false, columnDefinition = "varchar(20)")
@@ -94,18 +64,8 @@ public class FichaSalud {
     }
 
     /** Reemplaza los datos sin cambiar la autorizacion. */
-    public void actualizar(SaludRequest d) {
-        this.grupoSanguineo = d.grupoSanguineo();
-        this.factorRh = d.factorRh();
-        this.tieneAlergias = d.tieneAlergias();
-        this.alergias = d.alergias();
-        this.tomaMedicamentos = d.tomaMedicamentos();
-        this.medicamentos = d.medicamentos();
-        this.lesionesRecientes = d.lesionesRecientes();
-        this.enfermedadesActuales = d.enfermedadesActuales();
-        this.examenMedicoApto = d.examenMedicoApto();
-        this.consumioAlcohol24h = d.consumioAlcohol24h();
-        this.consumioSustancias24h = d.consumioSustancias24h();
+    public void actualizar(String datosCifrados) {
+        this.datosCifrados = datosCifrados;
     }
 
     /** Deja constancia de la autorizacion: cuando autorizo el participante y quien y cuando la registro. */
@@ -126,48 +86,8 @@ public class FichaSalud {
         return ficha;
     }
 
-    public String getGrupoSanguineo() {
-        return grupoSanguineo;
-    }
-
-    public String getFactorRh() {
-        return factorRh;
-    }
-
-    public Boolean getTieneAlergias() {
-        return tieneAlergias;
-    }
-
-    public String getAlergias() {
-        return alergias;
-    }
-
-    public Boolean getTomaMedicamentos() {
-        return tomaMedicamentos;
-    }
-
-    public String getMedicamentos() {
-        return medicamentos;
-    }
-
-    public String getLesionesRecientes() {
-        return lesionesRecientes;
-    }
-
-    public String getEnfermedadesActuales() {
-        return enfermedadesActuales;
-    }
-
-    public Boolean getExamenMedicoApto() {
-        return examenMedicoApto;
-    }
-
-    public Boolean getConsumioAlcohol24h() {
-        return consumioAlcohol24h;
-    }
-
-    public Boolean getConsumioSustancias24h() {
-        return consumioSustancias24h;
+    public String getDatosCifrados() {
+        return datosCifrados;
     }
 
     public MedioAutorizacion getMedioAutorizacion() {

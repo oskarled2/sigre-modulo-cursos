@@ -113,6 +113,7 @@ python herramientas/depurar_historial.py <registro_alturas.xlsx> <registro_confi
 ```bash
 export DB_USER=root DB_PASSWORD=su_contraseña
 export SIGRE_JWT_SECRETO=texto_aleatorio_de_32_caracteres_o_mas
+export SIGRE_SALUD_LLAVE=llave_generada_una_sola_vez
 export SIGRE_ADMIN_CORREO=correo_del_administrador SIGRE_ADMIN_CLAVE=clave_de_12_caracteres_o_mas
 mvn spring-boot:run -Dspring-boot.run.arguments=--sigre.importar-historial=../datos_privados/historial.tsv
 ```
@@ -165,6 +166,12 @@ mvn test
 | GET | `/api/autorizacion-salud` | Texto y versión de la autorización que se debe mostrar |
 | GET, PUT | `/api/inscripciones/{id}/ficha/salud` | Datos de salud; exige `autoriza: true` y la versión vigente del texto. Si el personal transcribe un formato en papel, también `fechaFirma`. Corregir datos ya autorizados conserva la autorización original |
 | DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha |
+
+Los datos de salud se guardan cifrados con AES-256-GCM. La llave se genera **una sola vez** con `openssl rand -base64 32` y se define en `SIGRE_SALUD_LLAVE`:
+
+- Nunca va al repositorio ni en la misma copia de seguridad que la base de datos.
+- Hay que guardarla en un lugar seguro: **si se pierde, los datos de salud no se pueden recuperar**.
+- La aplicación no arranca sin ella, ni con una distinta a la que cifró los datos guardados. Con datos de demostración es opcional y se usa una temporal, así que los datos de salud no se pueden leer después de reiniciar.
 
 Ejemplo de cuerpo para crear o editar un curso:
 

@@ -3,6 +3,8 @@ package com.ecm.sigre.ficha;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -113,6 +115,15 @@ class FichaApiTest {
                 .andExpect(jsonPath("$.saludRegistrada").value(true))
                 .andExpect(jsonPath("$.alergias").doesNotExist())
                 .andExpect(jsonPath("$.grupoSanguineo").doesNotExist());
+    }
+
+    @Test
+    void laBaseDeDatosNoDebeGuardarLosDatosDeSaludALaVista() throws Exception {
+        llenarTodo();
+        em.flush();
+        String fila = jdbc.queryForMap("select * from ficha_salud").toString();
+        assertTrue(fila.contains("1:"));
+        assertFalse(fila.contains("Penicilina"));
     }
 
     @Test
