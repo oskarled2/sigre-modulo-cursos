@@ -71,6 +71,11 @@ public class CursoEvento {
     @Column(columnDefinition = "varchar(20)")
     private ProgramaFormacion programa;
 
+    /** Diseno del diploma; null en los cursos anteriores a esta opcion, que usan el de E.C.M. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "diseno_diploma", columnDefinition = "varchar(20)")
+    private DisenoDiploma disenoDiploma;
+
     /** Estado actual del curso. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -122,6 +127,14 @@ public class CursoEvento {
 
     public void setPrograma(ProgramaFormacion programa) {
         this.programa = programa;
+    }
+
+    public DisenoDiploma getDisenoDiploma() {
+        return disenoDiploma == null ? DisenoDiploma.ECM : disenoDiploma;
+    }
+
+    public void setDisenoDiploma(DisenoDiploma disenoDiploma) {
+        this.disenoDiploma = disenoDiploma;
     }
 
     public Integer getDuracionHoras() {

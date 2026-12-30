@@ -132,6 +132,7 @@ mvn test
 | GET | `/api/cursos` | Listar y buscar por `nombre`, `lugar`, `desde`, `hasta`, `estado` (HU-08) | 200 |
 | GET | `/api/cursos/{id}` | Detalle de un curso con su aforo disponible | 200, 404 |
 | PUT | `/api/cursos/{id}` | Editar un curso (HU-06) | 200, 400, 404, 409 |
+| PATCH | `/api/cursos/{id}/diploma` | Elegir el diseño del diploma: `ECM` o `AZUL` (solo administración) | 200, 400, 404 |
 | PATCH | `/api/cursos/{id}/cancelar` | Cancelar (deshabilitar) un curso | 200, 404 |
 | DELETE | `/api/cursos/{id}` | Eliminar un curso que no ha iniciado (HU-07) | 204, 404, 409 |
 | POST | `/api/cursos/{idCurso}/inscripciones` | Inscribirse a un curso con control de aforo (HU-09) | 201, 400, 404, 409 |
@@ -141,6 +142,7 @@ mvn test
 | GET | `/api/usuarios/{idUsuario}/arl` | Afiliación a ARL del usuario (RF-01) | 200, 404 |
 | POST | `/api/asistencias` | Registrar asistencia con el código QR `SIGRE-INS-{idInscripcion}-{idUsuario}` (RF-03) | 200, 400, 404, 409 |
 | POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
+| GET | `/api/inscripciones/{id}/diploma` | Datos para imprimir el diploma (titular, su instructor y administración) | 200, 403, 404, 409 |
 | GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404, 429 |
 
 **Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.
@@ -213,12 +215,13 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 - **Declaración de consumo:** quien declara haber consumido alcohol o sustancias no se admite en la capacitación durante 24 horas. Declarar que no hubo consumo solo sirve para ese mismo día. El instructor no puede registrar la asistencia sin la declaración del día y recibe el mismo mensaje en los dos casos (409), sin saber el motivo. Si alguien declara consumo después de ingresar, se anula su asistencia de ese día, salvo que ya tenga notas. Solo la administración corrige una declaración de consumo o recibe a quien no usa la aplicación.
 - **Evaluación:** notas de 0 a 10; nota definitiva = (teórica + práctica) / 2; aprueba con 7,0 o más; no se califica sin asistencia (422) ni dos veces (409).
 - **Certificados:** número consecutivo `CERT-TSA-AAAA-000000`, vigencia de 18 meses (12 el reentrenamiento) y hash SHA-256 de los datos certificados. Si alguien cambia un dato en la base de datos, la verificación lo marca como alterado. El formato firmado es el mismo del frontend (`contenidoFirmado`).
+- **Diplomas:** cada curso usa el diseño `ECM` o `AZUL`; se puede cambiar en cualquier momento y se aplica también a los diplomas ya emitidos. El NIT, las licencias y los demás datos de E.C.M. se definen por configuración (`sigre.diploma.nit`, `licencia`, `aprobacion`, `certificacion`, `representante`, `licencia-representante`, `correo`, `direccion`, `web`, `telefono`) y nunca se guardan en el repositorio. Para cargarlos desde un archivo externo: `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/ruta/diploma.yml`. Lo que falte no se imprime.
 - **Hora:** la aplicación usa siempre la hora de Colombia, aunque el servidor esté en otra zona.
 - **Errores:** respuestas con formato `ProblemDetail` (RFC 7807), sin trazas internas del servidor.
 
 ### Alcance y trabajo posterior
 
-Este módulo no incluye, por pertenecer a otros módulos del backlog: registro de cuentas y segundo factor (parte de HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni el diseño del certificado en PDF. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. El inicio de sesión con JWT y el registro histórico de certificaciones se agregaron en la versión 1.2.0.
+Este módulo no incluye, por pertenecer a otros módulos del backlog: registro de cuentas y segundo factor (parte de HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni la generación del PDF del diploma, que hace el frontend. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. El inicio de sesión con JWT y el registro histórico de certificaciones se agregaron en la versión 1.2.0.
 
 ## 7. Estándares de codificación aplicados
 

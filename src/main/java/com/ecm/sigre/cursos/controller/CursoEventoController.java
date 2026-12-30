@@ -2,6 +2,7 @@ package com.ecm.sigre.cursos.controller;
 
 import com.ecm.sigre.cursos.dto.CursoEventoRequest;
 import com.ecm.sigre.cursos.dto.CursoEventoResponse;
+import com.ecm.sigre.cursos.dto.DisenoDiplomaRequest;
 import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.service.CursoEventoService;
 import jakarta.validation.Valid;
@@ -117,6 +118,20 @@ public class CursoEventoController {
     @PreAuthorize("@permisos.esAdministrativo(authentication)")
     public CursoEventoResponse cancelar(@PathVariable("id") Long id) {
         return servicio.cancelar(id);
+    }
+
+    /**
+     * Elige el diseno del diploma de un curso.
+     *
+     * @param id        identificador del curso
+     * @param solicitud diseno elegido
+     * @return curso actualizado
+     */
+    @PatchMapping("/{id}/diploma")
+    @PreAuthorize("@permisos.esAdministrativo(authentication)")
+    public CursoEventoResponse cambiarDisenoDiploma(@PathVariable("id") Long id,
+                                                    @Valid @RequestBody DisenoDiplomaRequest solicitud) {
+        return servicio.cambiarDisenoDiploma(id, solicitud.disenoDiploma());
     }
 
     /**

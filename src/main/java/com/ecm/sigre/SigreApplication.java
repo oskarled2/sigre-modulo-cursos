@@ -2,6 +2,7 @@ package com.ecm.sigre;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 import java.util.TimeZone;
 
@@ -13,6 +14,7 @@ import java.util.TimeZone;
  * y el escaneo de componentes del paquete {@code com.ecm.sigre}.</p>
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class SigreApplication {
 
     /** Hora de Colombia, aunque el servidor este en otra zona: de ella dependen los cursos y las declaraciones. */

@@ -20,8 +20,8 @@ import java.util.List;
 @Order(1)
 public class CargaNivelesFormacion implements ApplicationRunner {
 
-    private static final String RES_ALTURAS = "Resolución 4272 de 2021";
-    private static final String RES_CONFINADOS = "Resolución 0491 de 2020";
+    private static final String RES_ALTURAS = ALTURAS.getResolucion();
+    private static final String RES_CONFINADOS = CONFINADOS.getResolucion();
 
     private final NivelFormacionRepository niveles;
 

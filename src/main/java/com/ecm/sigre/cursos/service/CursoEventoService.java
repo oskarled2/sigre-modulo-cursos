@@ -5,6 +5,7 @@ import com.ecm.sigre.common.exception.ReglaNegocioException;
 import com.ecm.sigre.cursos.dto.CursoEventoRequest;
 import com.ecm.sigre.cursos.dto.CursoEventoResponse;
 import com.ecm.sigre.cursos.model.CursoEvento;
+import com.ecm.sigre.cursos.model.DisenoDiploma;
 import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
@@ -144,6 +145,20 @@ public class CursoEventoService {
     }
 
     /**
+     * Cambia el diseno del diploma. Se permite en cualquier estado porque no altera los datos certificados.
+     *
+     * @param id     identificador del curso
+     * @param diseno diseno elegido
+     * @return el curso actualizado
+     */
+    @Transactional
+    public CursoEventoResponse cambiarDisenoDiploma(Long id, DisenoDiploma diseno) {
+        CursoEvento curso = buscarPorId(id);
+        curso.setDisenoDiploma(diseno);
+        return construirRespuesta(cursoRepositorio.save(curso));
+    }
+
+    /**
      * Cancela (deshabilita) un curso para impedir nuevas inscripciones.
      *
      * @param id identificador del curso
@@ -217,6 +232,9 @@ public class CursoEventoService {
         curso.setLugar(solicitud.lugar().trim());
         curso.setCupoMaximo(solicitud.cupoMaximo());
         curso.setInstructor(instructor);
+        if (solicitud.disenoDiploma() != null) {
+            curso.setDisenoDiploma(solicitud.disenoDiploma());
+        }
         // Cambiar solo el nombre no cambia el programa ni los requisitos que ya se entregaron
         if (solicitud.programa() != null) {
             curso.setPrograma(solicitud.programa());

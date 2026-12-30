@@ -2,9 +2,11 @@ package com.ecm.sigre.certificacion.controller;
 
 import com.ecm.sigre.certificacion.dto.AfiliacionArlResponse;
 import com.ecm.sigre.certificacion.dto.AsistenciaRequest;
+import com.ecm.sigre.certificacion.dto.DiplomaResponse;
 import com.ecm.sigre.certificacion.dto.EvaluacionRequest;
 import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.service.CertificacionService;
+import com.ecm.sigre.certificacion.service.DiplomaService;
 import com.ecm.sigre.cursos.dto.InscripcionResponse;
 import com.ecm.sigre.seguridad.LimiteConsultaPublica;
 import com.ecm.sigre.seguridad.Permisos;
@@ -29,6 +31,7 @@ public class CertificacionController {
     private final CertificacionService servicio;
     private final LimiteConsultaPublica limite;
     private final Permisos permisos;
+    private final DiplomaService diplomas;
 
     /**
      * Crea el controlador con su servicio.
@@ -36,12 +39,14 @@ public class CertificacionController {
      * @param servicio servicio de certificacion
      * @param limite   limite de las consultas publicas
      * @param permisos reglas de acceso
+     * @param diplomas datos de los diplomas
      */
     public CertificacionController(CertificacionService servicio, LimiteConsultaPublica limite,
-                                   Permisos permisos) {
+                                   Permisos permisos, DiplomaService diplomas) {
         this.servicio = servicio;
         this.limite = limite;
         this.permisos = permisos;
+        this.diplomas = diplomas;
     }
 
     /**
@@ -84,6 +89,20 @@ public class CertificacionController {
     public InscripcionResponse calificar(@PathVariable("idInscripcion") Long idInscripcion,
                                          @Valid @RequestBody EvaluacionRequest solicitud) {
         return servicio.calificar(idInscripcion, solicitud.notaTeorica(), solicitud.notaPractica());
+    }
+
+    /**
+     * Datos para imprimir el diploma de una inscripcion aprobada.
+     *
+     * @param idInscripcion identificador de la inscripcion
+     * @return datos del diploma
+     */
+    @GetMapping("/inscripciones/{idInscripcion}/diploma")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) "
+            + "or @accesoInstructor.dictaInscripcion(authentication, #p0) "
+            + "or @inscripcionService.perteneceA(#p0, authentication.name)")
+    public DiplomaResponse diploma(@PathVariable("idInscripcion") Long idInscripcion) {
+        return diplomas.obtener(idInscripcion);
     }
 
     /**

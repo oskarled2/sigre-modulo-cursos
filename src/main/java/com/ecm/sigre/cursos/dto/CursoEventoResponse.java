@@ -1,6 +1,7 @@
 package com.ecm.sigre.cursos.dto;
 
 import com.ecm.sigre.cursos.model.CursoEvento;
+import com.ecm.sigre.cursos.model.DisenoDiploma;
 import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.registro.model.ProgramaFormacion;
 
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
  * @param idInstructor     identificador del instructor a cargo
  * @param nombreInstructor nombre completo del instructor
  * @param programa         programa de formacion, o null
+ * @param disenoDiploma    diseno con el que se imprime el diploma
  */
 public record CursoEventoResponse(
         Long id,
@@ -36,7 +38,8 @@ public record CursoEventoResponse(
         EstadoCurso estado,
         Long idInstructor,
         String nombreInstructor,
-        ProgramaFormacion programa
+        ProgramaFormacion programa,
+        DisenoDiploma disenoDiploma
 ) {
 
     /**
@@ -60,7 +63,8 @@ public record CursoEventoResponse(
                 curso.getEstado(),
                 curso.getInstructor().getId(),
                 curso.getInstructor().getUsuario().nombreCompleto(),
-                curso.getPrograma()
+                curso.getPrograma(),
+                curso.getDisenoDiploma()
         );
     }
 }
