@@ -147,7 +147,7 @@ mvn test
 
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
-| POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas; 5 fallos bloquean el correo 15 minutos | Público |
+| POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas, rol e `idInstructor` si la cuenta es de un instructor; 5 fallos bloquean el correo 15 minutos | Público |
 | POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento, programa }`; deben coincidir número y documento. `programa` es opcional y se pide (409) si el número existe en alturas y en confinados. Responde 429 si se supera el límite de consultas | Público |
 | GET | `/api/participantes?buscar=&pagina=&tamano=` | Directorio de personas certificadas | Administrador, coordinador |
 | GET | `/api/participantes/{id}/certificaciones` | Certificaciones de una persona | Administrador, coordinador |
