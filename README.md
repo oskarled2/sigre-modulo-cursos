@@ -156,6 +156,16 @@ mvn test
 | PATCH | `/api/certificaciones/{id}/estado` | Resolver una fila dudosa o anular: `{ estado, observacion }` | Administrador, coordinador |
 | GET, PUT | `/api/empresas`, `/api/empresas/{id}` | Consultar empresas y completar NIT y representante legal | Administrador, coordinador |
 
+**Ficha de inscripción** (formatos ECM-HSQ-FR06 y FR016). Entran el dueño de la inscripción, el administrador y el coordinador; el instructor no.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET, PUT | `/api/inscripciones/{id}/ficha` | Datos generales y lista de requisitos; nunca incluye datos de salud |
+| PUT | `/api/inscripciones/{id}/ficha/requisitos` | Marcar documentos recibidos (solo administrador y coordinador) |
+| GET | `/api/autorizacion-salud` | Texto y versión de la autorización que se debe mostrar |
+| GET, PUT | `/api/inscripciones/{id}/ficha/salud` | Datos de salud; exige `autoriza: true` y la versión vigente del texto |
+| DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha |
+
 Ejemplo de cuerpo para crear o editar un curso:
 
 ```json
