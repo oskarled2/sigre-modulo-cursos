@@ -13,7 +13,8 @@ import java.time.LocalDate;
  * Datos de salud. Solo se aceptan con la autorizacion expresa del participante.
  *
  * <p>{@code autoriza} y {@code versionAutorizacion} son obligatorios salvo cuando el personal corrige datos que ya
- * tienen autorizacion. {@code fechaFirma} es obligatoria cuando el personal transcribe un formato firmado.</p>
+ * tienen autorizacion. {@code fechaFirma} es obligatoria cuando el personal transcribe un formato firmado.
+ * El consumo de alcohol o sustancias se declara aparte, con {@link ConsumoRequest}.</p>
  */
 public record SaludRequest(
         Boolean autoriza,
@@ -27,14 +28,20 @@ public record SaludRequest(
         @Size(max = 300) String medicamentos,
         @Size(max = 300) String lesionesRecientes,
         @Size(max = 300) String enfermedadesActuales,
-        Boolean examenMedicoApto,
-        Boolean consumioAlcohol24h,
-        Boolean consumioSustancias24h) {
+        Boolean examenMedicoApto) {
 
-    /** Solo las respuestas de salud, sin la autorizacion. */
-    public DatosSalud datos() {
+    /**
+     * Solo las respuestas de salud, sin la autorizacion.
+     *
+     * @param previos datos ya guardados, o null; de ellos se conserva la declaracion de consumo
+     */
+    public DatosSalud datos(DatosSalud previos) {
         return new DatosSalud(grupoSanguineo, factorRh, tieneAlergias, alergias, tomaMedicamentos, medicamentos,
-                lesionesRecientes, enfermedadesActuales, examenMedicoApto, consumioAlcohol24h, consumioSustancias24h);
+                lesionesRecientes, enfermedadesActuales, examenMedicoApto,
+                previos == null ? null : previos.consumioAlcohol24h(),
+                previos == null ? null : previos.consumioSustancias24h(),
+                previos == null ? null : previos.fechaDeclaracion(),
+                previos == null ? null : previos.declaradoPorPersonal());
     }
 
     @JsonIgnore

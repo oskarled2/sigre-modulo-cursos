@@ -102,7 +102,8 @@ Content-Type: application/json
 
 { "idUsuario": 5 }
 
-### Asistencia de Juan en el curso en curso (inscripcion 2)
+### Asistencia de Juan en el curso en curso (inscripcion 2). El instructor necesita la declaracion de hoy;
+### la administracion puede registrarla sin ella
 POST http://localhost:8080/api/asistencias
 Content-Type: application/json
 

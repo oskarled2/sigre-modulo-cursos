@@ -11,18 +11,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDateTime;
 import java.util.Base64;
 
 /** Cifrado de los datos de salud, con llaves y datos ficticios. */
 class CifradorSaludTest {
 
     private static final DatosSalud DATOS = new DatosSalud("O", "+", true, "Penicilina y maní", false, null, null,
-            null, true, false, false);
+            null, true, false, false, LocalDateTime.of(2026, 12, 30, 7, 15), false);
 
     private static CifradorSalud conLlave(int relleno) {
         byte[] llave = new byte[32];
         java.util.Arrays.fill(llave, (byte) relleno);
-        return new CifradorSalud(Base64.getEncoder().encodeToString(llave), false, new ObjectMapper());
+        return new CifradorSalud(Base64.getEncoder().encodeToString(llave), false,
+                new ObjectMapper().findAndRegisterModules());
     }
 
     @Test

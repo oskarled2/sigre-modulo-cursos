@@ -4,11 +4,14 @@ import com.ecm.sigre.common.exception.RecursoNoEncontradoException;
 import com.ecm.sigre.common.exception.ReglaNegocioException;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
+import com.ecm.sigre.ficha.dto.ConsumoRequest;
 import com.ecm.sigre.ficha.dto.FichaRequest;
 import com.ecm.sigre.ficha.dto.FichaResponse;
 import com.ecm.sigre.ficha.dto.SaludRequest;
 import com.ecm.sigre.ficha.dto.SaludResponse;
 import com.ecm.sigre.ficha.model.AutorizacionSalud;
+import com.ecm.sigre.ficha.model.DatosSalud;
+import com.ecm.sigre.ficha.model.EstadoDeclaracion;
 import com.ecm.sigre.ficha.model.FichaInscripcion;
 import com.ecm.sigre.ficha.model.FichaSalud;
 import com.ecm.sigre.ficha.model.MedioAutorizacion;
@@ -75,7 +78,7 @@ public class FichaService {
     /** Consulta los datos de salud. */
     public SaludResponse obtenerSalud(Long idInscripcion) {
         FichaSalud datos = buscarSalud(idInscripcion);
-        return SaludResponse.desde(datos, cifrador.descifrar(datos.getFicha().getId(), datos.getDatosCifrados()));
+        return SaludResponse.desde(datos, descifrar(datos), LocalDateTime.now(reloj));
     }
 
     /**
@@ -92,15 +95,74 @@ public class FichaService {
         if (esElParticipante || existente.isEmpty()) {
             registrarAutorizacion(datos, solicitud, esElParticipante, idUsuario);
         }
-        datos.actualizar(cifrador.cifrar(ficha.getId(), solicitud.datos()));
-        return SaludResponse.desde(salud.save(datos), solicitud.datos());
+        return guardar(datos, solicitud.datos(existente.map(this::descifrar).orElse(null)));
     }
 
-    /** Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. */
+    /**
+     * Registra si consumio alcohol o sustancias en las ultimas 24 horas. Quien declaro consumo no puede cambiar su
+     * respuesta para ingresar: solo la corrige el personal.
+     */
     @Transactional
-    public void eliminarSalud(Long idInscripcion) {
-        buscarConBloqueo(idInscripcion);
-        salud.delete(buscarSalud(idInscripcion));
+    public SaludResponse declararConsumo(Long idInscripcion, ConsumoRequest solicitud, Long idUsuario) {
+        Inscripcion inscripcion = inscripcionActiva(idInscripcion);
+        FichaSalud datos = buscarSalud(idInscripcion);
+        DatosSalud previos = descifrar(datos);
+        boolean esElParticipante = inscripcion.getUsuario().getId().equals(idUsuario);
+        if (esElParticipante) {
+            exigirSinConsumoReciente(previos, "Ya registraste tu declaracion. Si fue un error, comunicate con E.C.M.");
+        }
+        return guardar(datos, previos.conDeclaracion(solicitud.alcohol(), solicitud.sustancias(),
+                LocalDateTime.now(reloj), !esElParticipante));
+    }
+
+    /**
+     * Comprueba que el participante pueda ingresar hoy. El instructor recibe el mismo mensaje si declaro consumo o si
+     * no ha respondido, para no revelarle un dato de salud. El personal si puede recibir a quien no usa la aplicacion.
+     *
+     * @throws ReglaNegocioException si no puede ingresar
+     */
+    public void exigirIngreso(Long idInscripcion, boolean loRegistraElPersonal) {
+        EstadoDeclaracion estado = salud.findByFichaInscripcionId(idInscripcion)
+                .map(s -> descifrar(s).estadoDeclaracion(LocalDateTime.now(reloj)))
+                .orElse(EstadoDeclaracion.PENDIENTE);
+        if (loRegistraElPersonal && estado == EstadoDeclaracion.NO_ADMITIDO) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "No se admite en la capacitacion. Revisa la declaracion en la seccion Salud de su ficha");
+        }
+        if (!loRegistraElPersonal && estado != EstadoDeclaracion.ADMITIDO) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, "Antes de ingresar, el participante debe completar "
+                    + "su declaracion de hoy en la aplicacion o pasar por administracion");
+        }
+    }
+
+    /**
+     * Elimina los datos de salud cuando el participante retira la autorizacion. La ficha se conserva. Si acaba de
+     * declarar consumo debe esperar o pedirlo al personal, para que borrar los datos no sirva para ingresar.
+     */
+    @Transactional
+    public void eliminarSalud(Long idInscripcion, Long idUsuario) {
+        Inscripcion inscripcion = buscarConBloqueo(idInscripcion);
+        FichaSalud datos = buscarSalud(idInscripcion);
+        if (inscripcion.estaActiva() && inscripcion.getUsuario().getId().equals(idUsuario)) {
+            exigirSinConsumoReciente(descifrar(datos), "Podras borrar tus datos 24 horas despues de tu declaracion. "
+                    + "Si lo necesitas antes, comunicate con E.C.M.");
+        }
+        salud.delete(datos);
+    }
+
+    private void exigirSinConsumoReciente(DatosSalud datos, String mensaje) {
+        if (datos.estadoDeclaracion(LocalDateTime.now(reloj)) == EstadoDeclaracion.NO_ADMITIDO) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT, mensaje);
+        }
+    }
+
+    private SaludResponse guardar(FichaSalud destino, DatosSalud datos) {
+        destino.actualizar(cifrador.cifrar(destino.getFicha().getId(), datos));
+        return SaludResponse.desde(salud.save(destino), datos, LocalDateTime.now(reloj));
+    }
+
+    private DatosSalud descifrar(FichaSalud datos) {
+        return cifrador.descifrar(datos.getFicha().getId(), datos.getDatosCifrados());
     }
 
     private void registrarAutorizacion(FichaSalud datos, SaludRequest solicitud, boolean esElParticipante,
