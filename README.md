@@ -148,6 +148,12 @@ mvn test
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
 | POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas, rol e `idInstructor` si la cuenta es de un instructor; 5 fallos bloquean el correo 15 minutos | Público |
+| POST | `/api/auth/clave` | `{ actual, nueva }` → cambia la clave propia, cierra las demás sesiones y entrega un token nuevo | Cualquier sesión |
+| GET | `/api/usuarios?rol=&buscar=&activo=&pagina=&tamano=` | Cuentas de participantes (`rol=ASISTENTE`) o instructores (`rol=INSTRUCTOR`) | Administrador, coordinador |
+| POST | `/api/usuarios` | Crear una cuenta. Los instructores llevan `licencia`; los participantes, opcionalmente, `arl`. Responde una clave temporal que solo se muestra esa vez | Administrador, coordinador |
+| PUT | `/api/usuarios/{id}` | Corregir los datos; el rol no cambia | Administrador, coordinador |
+| PATCH | `/api/usuarios/{id}/estado` | `{ activo }`; al desactivar se cierran sus sesiones | Administrador, coordinador |
+| POST | `/api/usuarios/{id}/clave-temporal` | Clave nueva para quien la olvidó | Administrador, coordinador |
 | POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento, programa }`; deben coincidir número y documento. `programa` es opcional y se pide (409) si el número existe en alturas y en confinados. Responde 429 si se supera el límite de consultas | Público |
 | GET | `/api/participantes?buscar=&pagina=&tamano=` | Directorio de personas certificadas | Administrador, coordinador |
 | GET | `/api/participantes/{id}/certificaciones` | Certificaciones de una persona | Administrador, coordinador |

@@ -4,6 +4,8 @@ import com.ecm.sigre.usuarios.model.AfiliacionArl;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -19,4 +21,7 @@ public interface AfiliacionArlRepository extends JpaRepository<AfiliacionArl, Lo
      * @return la afiliacion, o vacio si el usuario no tiene ARL registrada
      */
     Optional<AfiliacionArl> findFirstByUsuarioIdOrderByFechaFinCoberturaDesc(Long idUsuario);
+
+    /** Afiliaciones de varias personas, primero la que termina mas tarde. */
+    List<AfiliacionArl> findByUsuarioIdInOrderByFechaFinCoberturaDesc(Collection<Long> idsUsuario);
 }

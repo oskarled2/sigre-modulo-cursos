@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
@@ -19,9 +20,11 @@ import java.time.LocalDateTime;
  * Persona que interactua con el sistema (tabla {@code usuario}).
  *
  * <p>En este modulo se usa como participante de las inscripciones y como cuenta
- * del instructor. El registro y la autenticacion (HU-01, HU-02) pertenecen a otro modulo.</p>
+ * del instructor. Solo se guardan las columnas que cambian, para que editar los datos
+ * no deshaga un cambio de clave hecho al mismo tiempo.</p>
  */
 @Entity
+@DynamicUpdate
 @Table(name = "usuario")
 public class Usuario {
 
@@ -69,6 +72,14 @@ public class Usuario {
     @Column(nullable = false)
     private boolean activo = true;
 
+    /** Tiene una clave temporal: hasta cambiarla no puede hacer nada mas. */
+    @Column(name = "debe_cambiar_clave", nullable = false)
+    private boolean debeCambiarClave;
+
+    /** Los tokens llevan este numero; al aumentarlo dejan de servir los anteriores. */
+    @Column(name = "version_sesion", nullable = false)
+    private int versionSesion;
+
     /** Constructor sin argumentos requerido por JPA. */
     protected Usuario() {
     }
@@ -108,6 +119,41 @@ public class Usuario {
      */
     public String nombreCompleto() {
         return nombre + " " + apellido;
+    }
+
+    /** Corrige los datos de la persona. */
+    public void actualizarDatos(TipoDocumento tipoDocumento, String numeroDocumento, String nombre, String apellido,
+                                String correo) {
+        this.tipoDocumento = tipoDocumento;
+        this.numeroDocumento = numeroDocumento;
+        this.nombre = nombre;
+        this.apellido = apellido;
+        this.correo = correo;
+    }
+
+    /** Guarda una clave ya cifrada y cierra las sesiones abiertas. */
+    public void cambiarClave(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.debeCambiarClave = false;
+        cerrarSesiones();
+    }
+
+    /** Marca la clave actual como temporal. */
+    public void exigirCambioDeClave() {
+        this.debeCambiarClave = true;
+    }
+
+    /** Los tokens entregados hasta ahora dejan de servir. */
+    public void cerrarSesiones() {
+        this.versionSesion++;
+    }
+
+    public boolean isDebeCambiarClave() {
+        return debeCambiarClave;
+    }
+
+    public int getVersionSesion() {
+        return versionSesion;
     }
 
     public Long getId() {

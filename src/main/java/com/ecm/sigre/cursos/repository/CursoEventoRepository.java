@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 /**
@@ -33,4 +34,9 @@ public interface CursoEventoRepository
 
     /** Indica si el curso esta a cargo del instructor con esa cuenta. */
     boolean existsByIdAndInstructorUsuarioId(Long idCurso, Long idUsuarioInstructor);
+
+    /** Cursos no cancelados del instructor que terminan despues del momento indicado. */
+    @Query("select count(c) from CursoEvento c where c.instructor.id = :idInstructor and c.fechaFin >= :ahora "
+            + "and c.estado <> com.ecm.sigre.cursos.model.EstadoCurso.CANCELADO")
+    long contarSinTerminar(@Param("idInstructor") Long idInstructor, @Param("ahora") LocalDateTime ahora);
 }

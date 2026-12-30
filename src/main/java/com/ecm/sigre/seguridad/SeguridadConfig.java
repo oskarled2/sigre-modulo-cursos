@@ -73,7 +73,9 @@ public class SeguridadConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/certificados/*/verificacion").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())
+                        // Con una clave temporal la sesion no tiene rol y solo llega hasta aqui
+                        .requestMatchers(HttpMethod.POST, "/api/auth/clave").authenticated()
+                        .anyRequest().hasAnyRole("ADMIN", "COORDINADOR", "INSTRUCTOR", "ASISTENTE"))
                 .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(new ConversorSesion(usuarios))))
                 .build();
     }

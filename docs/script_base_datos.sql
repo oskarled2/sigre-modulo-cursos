@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS usuario (
     id_rol           BIGINT       NOT NULL,
     fecha_registro   DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     activo           BOOLEAN      NOT NULL DEFAULT TRUE,
+    debe_cambiar_clave BOOLEAN    NOT NULL DEFAULT FALSE,
+    version_sesion   INT          NOT NULL DEFAULT 0,
     PRIMARY KEY (id_usuario),
     CONSTRAINT uk_usuario_documento UNIQUE (numero_documento),
     CONSTRAINT uk_usuario_email UNIQUE (email),
