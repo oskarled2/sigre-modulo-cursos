@@ -1,7 +1,9 @@
 package com.ecm.sigre.seguridad;
 
 import com.ecm.sigre.common.exception.ReglaNegocioException;
+import com.ecm.sigre.usuarios.model.Instructor;
 import com.ecm.sigre.usuarios.model.Usuario;
+import com.ecm.sigre.usuarios.repository.InstructorRepository;
 import com.ecm.sigre.usuarios.repository.UsuarioRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,15 +28,17 @@ public class AutenticacionService {
     private static final Duration DURACION = Duration.ofHours(8);
 
     private final UsuarioRepository usuarios;
+    private final InstructorRepository instructores;
     private final PasswordEncoder claves;
     private final JwtEncoder jwt;
     private final ControlIntentos intentos;
     private final Clock reloj;
     private final String hashFicticio;
 
-    public AutenticacionService(UsuarioRepository usuarios, PasswordEncoder claves, JwtEncoder jwt,
-                                ControlIntentos intentos, Clock reloj) {
+    public AutenticacionService(UsuarioRepository usuarios, InstructorRepository instructores,
+                                PasswordEncoder claves, JwtEncoder jwt, ControlIntentos intentos, Clock reloj) {
         this.usuarios = usuarios;
+        this.instructores = instructores;
         this.claves = claves;
         this.jwt = jwt;
         this.intentos = intentos;
@@ -68,6 +72,7 @@ public class AutenticacionService {
         String token = jwt.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), datos)).getTokenValue();
         return new SesionResponse(token, ahora.plus(DURACION), u.getId(), u.nombreCompleto(), u.getCorreo(),
-                u.getRol().getNombre());
+                u.getRol().getNombre(),
+                instructores.findByUsuarioId(u.getId()).map(Instructor::getId).orElse(null));
     }
 }

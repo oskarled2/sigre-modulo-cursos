@@ -4,9 +4,14 @@ import com.ecm.sigre.usuarios.model.Instructor;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
+
 /**
  * Repositorio de instructores.
  */
 @Repository
 public interface InstructorRepository extends JpaRepository<Instructor, Long> {
+
+    /** Registro de instructor de una cuenta. */
+    Optional<Instructor> findByUsuarioId(Long idUsuario);
 }

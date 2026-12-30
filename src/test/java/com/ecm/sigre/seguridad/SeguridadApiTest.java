@@ -94,6 +94,16 @@ class SeguridadApiTest {
     }
 
     @Test
+    void elLoginDebeIndicarElRegistroDeInstructorSoloAQuienLoTiene() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login("instructor@ecm.com", "Sigre2026*")))
+                .andExpect(jsonPath("$.idInstructor").value(1));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login("admin@ecm.com", "Sigre2026*")))
+                .andExpect(jsonPath("$.idInstructor").isEmpty());
+    }
+
+    @Test
     void unTokenAlteradoDebeResponder401() throws Exception {
         String t = token("admin@ecm.com");
         String[] partes = t.split("\\.");
