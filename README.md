@@ -143,6 +143,7 @@ mvn test
 | POST | `/api/asistencias` | Registrar asistencia con el código QR `SIGRE-INS-{idInscripcion}-{idUsuario}` (RF-03) | 200, 400, 404, 409 |
 | POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
 | GET | `/api/inscripciones/{id}/diploma` | Datos para imprimir el diploma (titular, su instructor y administración) | 200, 403, 404, 409 |
+| GET | `/api/certificados?buscar=&vigente=&pagina=&tamano=` | Certificados emitidos: la administración ve todos; el instructor, los de sus cursos | 200, 403 |
 | GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404, 429 |
 
 **Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.

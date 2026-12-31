@@ -126,3 +126,6 @@ PATCH http://localhost:8080/api/cursos/4/diploma
 Content-Type: application/json
 
 { "disenoDiploma": "AZUL" }
+
+### Certificados emitidos (administracion: todos; instructor: los de sus cursos)
+GET http://localhost:8080/api/certificados?buscar=alturas&vigente=true
