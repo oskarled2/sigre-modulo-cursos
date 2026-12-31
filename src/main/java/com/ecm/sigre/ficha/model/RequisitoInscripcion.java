@@ -30,6 +30,11 @@ public enum RequisitoInscripcion {
         this.programas = Set.of(programas);
     }
 
+    /** Los certificados medicos son datos de salud: exigen la autorizacion y se borran si el participante la retira. */
+    public boolean esDeSalud() {
+        return this == APTITUD_MEDICA_ALTURAS || this == APTITUD_MEDICA_CONFINADOS;
+    }
+
     public String getDescripcion() {
         return descripcion;
     }

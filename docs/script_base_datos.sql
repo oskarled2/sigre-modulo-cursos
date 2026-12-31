@@ -198,6 +198,25 @@ CREATE TABLE IF NOT EXISTS `ficha_salud` (
   CONSTRAINT `FKtbmeuhf45i99w3hyacfjfvbtd` FOREIGN KEY (`id_ficha`) REFERENCES `ficha_inscripcion` (`id_ficha`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Documentos cargados, cifrados con la misma llave de los datos de salud. Hay uno por requisito.
+CREATE TABLE IF NOT EXISTS `documento_inscripcion` (
+  `id_documento` bigint NOT NULL AUTO_INCREMENT,
+  `archivo_cifrado` longblob NOT NULL,
+  `estado` varchar(20) NOT NULL,
+  `fecha_carga` datetime(6) NOT NULL,
+  `fecha_revision` datetime(6) DEFAULT NULL,
+  `id_usuario_revision` bigint DEFAULT NULL,
+  `motivo` varchar(300) DEFAULT NULL,
+  `requisito` varchar(40) NOT NULL,
+  `tamano` int NOT NULL,
+  `tipo` varchar(10) NOT NULL,
+  `id_ficha` bigint NOT NULL,
+  PRIMARY KEY (`id_documento`),
+  UNIQUE KEY `uk_documento_requisito` (`id_ficha`,`requisito`),
+  KEY `ix_documento_estado` (`estado`),
+  CONSTRAINT `fk_documento_ficha` FOREIGN KEY (`id_ficha`) REFERENCES `ficha_inscripcion` (`id_ficha`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Solicitudes del enlace publico. datos_ficha se vacia al revisarlas.
 CREATE TABLE IF NOT EXISTS `preinscripcion` (
   `id_preinscripcion` bigint NOT NULL AUTO_INCREMENT,

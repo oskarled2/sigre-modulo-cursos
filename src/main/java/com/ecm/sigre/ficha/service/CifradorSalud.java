@@ -1,6 +1,7 @@
 package com.ecm.sigre.ficha.service;
 
 import com.ecm.sigre.ficha.model.DatosSalud;
+import com.ecm.sigre.ficha.model.RequisitoInscripcion;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -14,11 +15,12 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 
 /**
- * Cifra los datos de salud con AES-256-GCM, que ademas detecta si el texto cifrado fue alterado. Cada texto queda
- * atado a su ficha: copiarlo a la ficha de otra persona impide leerlo.
+ * Cifra los datos de salud y los documentos con AES-256-GCM, que ademas detecta si lo cifrado fue alterado. Todo
+ * queda atado a su ficha: copiarlo a la ficha de otra persona impide leerlo.
  */
 @Component
 public class CifradorSalud {
@@ -42,11 +44,8 @@ public class CifradorSalud {
 
     public String cifrar(Long idFicha, DatosSalud datos) {
         try {
-            byte[] vector = new byte[BYTES_VECTOR];
-            azar.nextBytes(vector);
-            byte[] cifrado = cifrador(Cipher.ENCRYPT_MODE, vector, idFicha).doFinal(json.writeValueAsBytes(datos));
             return VERSION + Base64.getEncoder().encodeToString(
-                    ByteBuffer.allocate(vector.length + cifrado.length).put(vector).put(cifrado).array());
+                    cifrarBytes(contextoSalud(idFicha), json.writeValueAsBytes(datos)));
         } catch (GeneralSecurityException | IOException ex) {
             throw new IllegalStateException("No se pudieron cifrar los datos de salud", ex);
         }
@@ -62,12 +61,8 @@ public class CifradorSalud {
             if (!texto.startsWith(VERSION)) {
                 throw new GeneralSecurityException("Formato desconocido");
             }
-            ByteBuffer contenido = ByteBuffer.wrap(Base64.getDecoder().decode(texto.substring(VERSION.length())));
-            byte[] vector = new byte[BYTES_VECTOR];
-            contenido.get(vector);
-            byte[] cifrado = new byte[contenido.remaining()];
-            contenido.get(cifrado);
-            return json.readValue(cifrador(Cipher.DECRYPT_MODE, vector, idFicha).doFinal(cifrado), DatosSalud.class);
+            return json.readValue(descifrarBytes(contextoSalud(idFicha),
+                    Base64.getDecoder().decode(texto.substring(VERSION.length()))), DatosSalud.class);
         } catch (GeneralSecurityException | IOException | RuntimeException ex) {
             // Sin la causa: podria llevar parte del contenido a los registros
             throw new IllegalStateException("No se pueden leer los datos de salud de la ficha " + idFicha
@@ -75,10 +70,54 @@ public class CifradorSalud {
         }
     }
 
-    private Cipher cifrador(int modo, byte[] vector, Long idFicha) throws GeneralSecurityException {
+    /** Cifra un documento, atado a su ficha y a su requisito. */
+    public byte[] cifrarArchivo(Long idFicha, RequisitoInscripcion requisito, byte[] contenido) {
+        try {
+            return cifrarBytes(contextoArchivo(idFicha, requisito), contenido);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("No se pudo cifrar el documento", ex);
+        }
+    }
+
+    /**
+     * Descifra un documento.
+     *
+     * @throws IllegalStateException si la llave no es la que se uso al guardar o el archivo fue alterado
+     */
+    public byte[] descifrarArchivo(Long idFicha, RequisitoInscripcion requisito, byte[] cifrado) {
+        try {
+            return descifrarBytes(contextoArchivo(idFicha, requisito), cifrado);
+        } catch (GeneralSecurityException | RuntimeException ex) {
+            throw new IllegalStateException("No se puede leer un documento de la ficha " + idFicha
+                    + ": la llave no corresponde o fue alterado");
+        }
+    }
+
+    private static String contextoSalud(Long idFicha) {
+        return "ficha:" + idFicha;
+    }
+
+    private static String contextoArchivo(Long idFicha, RequisitoInscripcion requisito) {
+        return "documento:" + idFicha + ":" + requisito;
+    }
+
+    private byte[] cifrarBytes(String contexto, byte[] contenido) throws GeneralSecurityException {
+        byte[] vector = new byte[BYTES_VECTOR];
+        azar.nextBytes(vector);
+        byte[] cifrado = cifrador(Cipher.ENCRYPT_MODE, vector, contexto).doFinal(contenido);
+        return ByteBuffer.allocate(vector.length + cifrado.length).put(vector).put(cifrado).array();
+    }
+
+    private byte[] descifrarBytes(String contexto, byte[] datos) throws GeneralSecurityException {
+        byte[] vector = Arrays.copyOf(datos, BYTES_VECTOR);
+        return cifrador(Cipher.DECRYPT_MODE, vector, contexto)
+                .doFinal(datos, BYTES_VECTOR, datos.length - BYTES_VECTOR);
+    }
+
+    private Cipher cifrador(int modo, byte[] vector, String contexto) throws GeneralSecurityException {
         Cipher cifrador = Cipher.getInstance(ALGORITMO);
         cifrador.init(modo, llave, new GCMParameterSpec(BITS_ETIQUETA, vector));
-        cifrador.updateAAD(("ficha:" + idFicha).getBytes(StandardCharsets.UTF_8));
+        cifrador.updateAAD(contexto.getBytes(StandardCharsets.UTF_8));
         return cifrador;
     }
 

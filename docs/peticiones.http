@@ -127,6 +127,15 @@ Content-Type: application/json
 
 { "disenoDiploma": "AZUL" }
 
+### Inscripciones con documentos por revisar (administracion)
+GET http://localhost:8080/api/documentos/pendientes
+
+### Aprobar un documento o pedir corregirlo (administracion)
+PUT http://localhost:8080/api/inscripciones/1/ficha/documentos/DOCUMENTO_IDENTIDAD/revision
+Content-Type: application/json
+
+{ "idDocumento": 1, "aprobado": false, "motivo": "La foto esta borrosa" }
+
 ### Preinscripcion por enlace (sin sesion): cursos abiertos y solicitud
 GET http://localhost:8080/api/publico/cursos
 

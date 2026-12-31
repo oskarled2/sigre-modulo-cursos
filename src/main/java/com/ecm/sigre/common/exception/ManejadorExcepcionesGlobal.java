@@ -5,6 +5,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,6 +43,15 @@ public class ManejadorExcepcionesGlobal {
     public ProblemDetail manejarReglaNegocio(ReglaNegocioException ex) {
         ProblemDetail detalle = ProblemDetail.forStatusAndDetail(ex.getEstado(), ex.getMessage());
         detalle.setTitle("Regla de negocio incumplida");
+        return detalle;
+    }
+
+    /** Maneja los archivos que superan el limite de {@code spring.servlet.multipart.max-file-size}. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail manejarArchivoGrande(MaxUploadSizeExceededException ex) {
+        ProblemDetail detalle = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
+                "El archivo pesa demasiado. El limite es de 10 MB");
+        detalle.setTitle("Archivo muy grande");
         return detalle;
     }
 

@@ -5,6 +5,7 @@ import com.ecm.sigre.common.exception.ReglaNegocioException;
 import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.ficha.dto.ConsumoRequest;
+import com.ecm.sigre.ficha.dto.DocumentoResponse;
 import com.ecm.sigre.ficha.dto.FichaRequest;
 import com.ecm.sigre.ficha.dto.FichaResponse;
 import com.ecm.sigre.ficha.dto.SaludRequest;
@@ -12,10 +13,12 @@ import com.ecm.sigre.ficha.dto.SaludResponse;
 import com.ecm.sigre.ficha.model.AutorizacionSalud;
 import com.ecm.sigre.ficha.model.DatosSalud;
 import com.ecm.sigre.ficha.model.EstadoDeclaracion;
+import com.ecm.sigre.ficha.model.EstadoDocumento;
 import com.ecm.sigre.ficha.model.FichaInscripcion;
 import com.ecm.sigre.ficha.model.FichaSalud;
 import com.ecm.sigre.ficha.model.MedioAutorizacion;
 import com.ecm.sigre.ficha.model.RequisitoInscripcion;
+import com.ecm.sigre.ficha.repository.DocumentoInscripcionRepository;
 import com.ecm.sigre.ficha.repository.FichaInscripcionRepository;
 import com.ecm.sigre.ficha.repository.FichaSaludRepository;
 import com.ecm.sigre.registro.model.ProgramaFormacion;
@@ -25,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,14 +41,17 @@ public class FichaService {
     private final InscripcionRepository inscripciones;
     private final FichaInscripcionRepository fichas;
     private final FichaSaludRepository salud;
+    private final DocumentoInscripcionRepository documentos;
     private final CifradorSalud cifrador;
     private final Clock reloj;
 
     public FichaService(InscripcionRepository inscripciones, FichaInscripcionRepository fichas,
-                        FichaSaludRepository salud, CifradorSalud cifrador, Clock reloj) {
+                        FichaSaludRepository salud, DocumentoInscripcionRepository documentos,
+                        CifradorSalud cifrador, Clock reloj) {
         this.inscripciones = inscripciones;
         this.fichas = fichas;
         this.salud = salud;
+        this.documentos = documentos;
         this.cifrador = cifrador;
         this.reloj = reloj;
     }
@@ -63,16 +71,40 @@ public class FichaService {
         return respuesta(fichas.save(ficha));
     }
 
-    /** Marca los documentos recibidos. */
+    /** Marca los documentos recibidos en papel. Los que tienen un archivo aprobado no se pueden desmarcar aqui. */
     @Transactional
     public FichaResponse marcarRequisitos(Long idInscripcion, Set<RequisitoInscripcion> entregados) {
         inscripcionActiva(idInscripcion);
         FichaInscripcion ficha = buscarFicha(idInscripcion);
-        if (!RequisitoInscripcion.de(programa(ficha)).containsAll(entregados)) {
-            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "Hay requisitos que no son de este programa");
+        entregados.forEach(r -> exigirRequisito(ficha, r));
+        boolean quitaAprobado = documentos.listar(ficha.getId()).stream()
+                .anyMatch(d -> d.estado() == EstadoDocumento.APROBADO && !entregados.contains(d.requisito()));
+        if (quitaAprobado) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "Ese documento tiene un archivo aprobado. Pide corregirlo para quitar la marca");
         }
         ficha.marcarRequisitos(entregados, LocalDateTime.now(reloj));
         return respuesta(ficha);
+    }
+
+    /** Bloquea la inscripcion, comprueba que siga activa y devuelve su ficha. */
+    @Transactional
+    public FichaInscripcion fichaParaCambiar(Long idInscripcion) {
+        inscripcionActiva(idInscripcion);
+        return buscarFicha(idInscripcion);
+    }
+
+    /** Bloquea la inscripcion, aunque este cancelada. */
+    @Transactional
+    public void bloquear(Long idInscripcion) {
+        buscarConBloqueo(idInscripcion);
+    }
+
+    /** Comprueba que el formato del curso pida ese documento. */
+    public void exigirRequisito(FichaInscripcion ficha, RequisitoInscripcion requisito) {
+        if (!RequisitoInscripcion.de(programa(ficha)).contains(requisito)) {
+            throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "Hay requisitos que no son de este programa");
+        }
     }
 
     /** Consulta los datos de salud. */
@@ -154,6 +186,9 @@ public class FichaService {
                     "Los datos de salud se pueden borrar 24 horas despues de declarar consumo");
         }
         salud.delete(datos);
+        // Los certificados medicos tambien son datos de salud
+        documentos.borrar(datos.getFicha().getId(),
+                Arrays.stream(RequisitoInscripcion.values()).filter(RequisitoInscripcion::esDeSalud).toList());
     }
 
     private void exigirSinConsumoReciente(DatosSalud datos, String mensaje) {
@@ -194,8 +229,9 @@ public class FichaService {
     }
 
     private FichaResponse respuesta(FichaInscripcion ficha) {
+        List<DocumentoResponse> cargados = documentos.listar(ficha.getId());
         return FichaResponse.desde(ficha, programa(ficha),
-                salud.existsByFichaInscripcionId(ficha.getInscripcion().getId()));
+                salud.existsByFichaInscripcionId(ficha.getInscripcion().getId()), cargados);
     }
 
     private static ProgramaFormacion programa(FichaInscripcion ficha) {
