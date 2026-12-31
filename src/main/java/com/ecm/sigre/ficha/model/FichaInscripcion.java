@@ -128,6 +128,16 @@ public class FichaInscripcion {
         requisitosEntregados.addAll(entregados);
     }
 
+    /** Marca o desmarca un documento sin tocar los demas. */
+    public void marcarRequisito(RequisitoInscripcion requisito, boolean entregado, LocalDateTime momento) {
+        this.fechaActualizacion = momento;
+        if (entregado) {
+            requisitosEntregados.add(requisito);
+        } else {
+            requisitosEntregados.remove(requisito);
+        }
+    }
+
     public Long getId() {
         return id;
     }

@@ -183,15 +183,21 @@ mvn test
 |---|---|---|
 | GET, PUT | `/api/inscripciones/{id}/ficha` | Datos generales y lista de requisitos; nunca incluye datos de salud |
 | PUT | `/api/inscripciones/{id}/ficha/requisitos` | Marcar documentos recibidos (solo administrador y coordinador) |
+| POST | `/api/inscripciones/{id}/ficha/documentos/{requisito}` | Subir el archivo de un requisito (`multipart/form-data`, campo `archivo`): PDF, JPG o PNG de hasta 10 MB. Reemplaza el anterior. Si lo sube el personal, queda aprobado |
+| GET, DELETE | `/api/inscripciones/{id}/ficha/documentos/{requisito}` | Descargar o borrar el archivo. El participante no puede borrar uno aprobado |
+| PUT | `/api/inscripciones/{id}/ficha/documentos/{requisito}/revision` | `{ idDocumento, aprobado, motivo }`: aprobar o pedir corregirlo (solo administrador y coordinador). Responde 409 si el participante lo cambió |
+| GET | `/api/documentos/pendientes?pagina=&tamano=` | Inscripciones con documentos por revisar (solo administrador y coordinador) |
 | GET | `/api/autorizacion-salud` | Texto y versión de la autorización que se debe mostrar |
 | GET, PUT | `/api/inscripciones/{id}/ficha/salud` | Datos de salud; exige `autoriza: true` y la versión vigente del texto. Si el personal transcribe un formato en papel, también `fechaFirma`. Corregir datos ya autorizados conserva la autorización original |
 | PUT | `/api/inscripciones/{id}/ficha/salud/consumo` | Declaración del día: `alcohol` y `sustancias` en las últimas 24 horas (409 si el participante ya declaró consumo) |
 | DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha (409 si declaró consumo hace menos de 24 horas) |
 
-Los datos de salud se guardan cifrados con AES-256-GCM. La llave se genera **una sola vez** con `openssl rand -base64 32` y se define en `SIGRE_SALUD_LLAVE`:
+Los certificados médicos son datos de salud: solo se pueden subir después de autorizar la sección Salud y se borran si el participante retira la autorización.
+
+Los datos de salud y los documentos se guardan cifrados con AES-256-GCM. La llave se genera **una sola vez** con `openssl rand -base64 32` y se define en `SIGRE_SALUD_LLAVE`:
 
 - Nunca va al repositorio ni en la misma copia de seguridad que la base de datos.
-- Hay que guardarla en un lugar seguro: **si se pierde, los datos de salud no se pueden recuperar**.
+- Hay que guardarla en un lugar seguro: **si se pierde, los datos de salud y los documentos no se pueden recuperar**.
 - La aplicación no arranca sin ella, ni con una distinta a la que cifró los datos guardados. Con datos de demostración es opcional y se usa una temporal, así que los datos de salud no se pueden leer después de reiniciar.
 
 Ejemplo de cuerpo para crear o editar un curso:

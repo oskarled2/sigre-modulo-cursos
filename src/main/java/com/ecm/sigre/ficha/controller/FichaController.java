@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class FichaController {
 
-    private static final String DUENO_O_ADMINISTRATIVO = "@permisos.esAdministrativo(authentication) "
+    static final String DUENO_O_ADMINISTRATIVO = "@permisos.esAdministrativo(authentication) "
             + "or @inscripcionService.perteneceA(#p0, authentication.name)";
 
     private final FichaService servicio;
