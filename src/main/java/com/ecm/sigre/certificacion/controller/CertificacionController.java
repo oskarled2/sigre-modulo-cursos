@@ -2,12 +2,14 @@ package com.ecm.sigre.certificacion.controller;
 
 import com.ecm.sigre.certificacion.dto.AfiliacionArlResponse;
 import com.ecm.sigre.certificacion.dto.AsistenciaRequest;
+import com.ecm.sigre.certificacion.dto.CertificadoEmitidoResponse;
 import com.ecm.sigre.certificacion.dto.DiplomaResponse;
 import com.ecm.sigre.certificacion.dto.EvaluacionRequest;
 import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.service.CertificacionService;
 import com.ecm.sigre.certificacion.service.DiplomaService;
 import com.ecm.sigre.cursos.dto.InscripcionResponse;
+import com.ecm.sigre.registro.dto.PaginaResponse;
 import com.ecm.sigre.seguridad.LimiteConsultaPublica;
 import com.ecm.sigre.seguridad.Permisos;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -103,6 +106,28 @@ public class CertificacionController {
             + "or @inscripcionService.perteneceA(#p0, authentication.name)")
     public DiplomaResponse diploma(@PathVariable("idInscripcion") Long idInscripcion) {
         return diplomas.obtener(idInscripcion);
+    }
+
+    /**
+     * Certificados emitidos: la administracion ve todos y el instructor los de sus cursos.
+     *
+     * @param buscar  titular, curso, numero de certificado o documento
+     * @param vigente {@code true} vigentes, {@code false} vencidos, sin valor todos
+     * @param pagina  pagina, desde 0
+     * @param tamano  certificados por pagina
+     * @param sesion  sesion de quien consulta
+     * @return pagina de certificados
+     */
+    @GetMapping("/certificados")
+    @PreAuthorize("@permisos.esAdministrativo(authentication) or @permisos.esInstructor(authentication)")
+    public PaginaResponse<CertificadoEmitidoResponse> certificados(
+            @RequestParam(name = "buscar", defaultValue = "") String buscar,
+            @RequestParam(name = "vigente", required = false) Boolean vigente,
+            @RequestParam(name = "pagina", defaultValue = "0") int pagina,
+            @RequestParam(name = "tamano", defaultValue = "20") int tamano,
+            Authentication sesion) {
+        Long idInstructor = permisos.esAdministrativo(sesion) ? null : Permisos.idUsuario(sesion);
+        return servicio.buscar(buscar, vigente, idInstructor, pagina, tamano);
     }
 
     /**

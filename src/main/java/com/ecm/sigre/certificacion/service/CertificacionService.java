@@ -1,6 +1,7 @@
 package com.ecm.sigre.certificacion.service;
 
 import com.ecm.sigre.certificacion.dto.AfiliacionArlResponse;
+import com.ecm.sigre.certificacion.dto.CertificadoEmitidoResponse;
 import com.ecm.sigre.certificacion.dto.CertificadoResponse;
 import com.ecm.sigre.certificacion.dto.VerificacionResponse;
 import com.ecm.sigre.certificacion.model.Certificado;
@@ -14,7 +15,10 @@ import com.ecm.sigre.cursos.model.Inscripcion;
 import com.ecm.sigre.cursos.model.ReglasTsa;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.ficha.service.FichaService;
+import com.ecm.sigre.registro.dto.PaginaResponse;
 import com.ecm.sigre.usuarios.repository.AfiliacionArlRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +34,8 @@ import java.util.Locale;
  */
 @Service
 public class CertificacionService {
+
+    private static final int TAMANO_MAXIMO = 100;
 
     private final InscripcionRepository inscripcionRepositorio;
     private final CertificadoRepository certificadoRepositorio;
@@ -71,6 +77,29 @@ public class CertificacionService {
                 .map(AfiliacionArlResponse::desde)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "El usuario " + idUsuario + " no tiene afiliacion a ARL registrada"));
+    }
+
+    /**
+     * Certificados emitidos, del mas reciente al mas antiguo.
+     *
+     * @param texto        titular, curso, numero de certificado o documento
+     * @param vigente      solo vigentes, solo vencidos o {@code null} para todos
+     * @param idInstructor cuenta del instructor a cargo, o {@code null} para todos los cursos
+     * @param pagina       pagina, desde 0
+     * @param tamano       certificados por pagina
+     * @return pagina de certificados
+     */
+    @Transactional(readOnly = true)
+    public PaginaResponse<CertificadoEmitidoResponse> buscar(String texto, Boolean vigente, Long idInstructor,
+                                                             int pagina, int tamano) {
+        String buscado = texto.trim();
+        String documento = buscado.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        LocalDate hoy = LocalDate.now(reloj);
+        PageRequest orden = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), TAMANO_MAXIMO),
+                Sort.by(Sort.Direction.DESC, "fechaExpedicion", "id"));
+        return PaginaResponse.desde(certificadoRepositorio
+                .buscar(buscado, documento.isEmpty() ? buscado : documento, vigente, hoy, idInstructor, orden)
+                .map(c -> CertificadoEmitidoResponse.desde(c, hoy)));
     }
 
     /**
