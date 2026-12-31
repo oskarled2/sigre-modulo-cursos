@@ -86,6 +86,13 @@ public class Instructor {
         return especialidad;
     }
 
+    /** Cambia los datos de la licencia SST. */
+    public void actualizarLicencia(String especialidad, String numeroLicencia, LocalDate fechaVencimientoLicencia) {
+        this.especialidad = especialidad;
+        this.numeroLicencia = numeroLicencia;
+        this.fechaVencimientoLicencia = fechaVencimientoLicencia;
+    }
+
     public void setEspecialidad(String especialidad) {
         this.especialidad = especialidad;
     }

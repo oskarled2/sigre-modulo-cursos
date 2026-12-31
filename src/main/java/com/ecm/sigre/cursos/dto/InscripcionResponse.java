@@ -3,6 +3,9 @@ package com.ecm.sigre.cursos.dto;
 import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.model.Inscripcion;
 
+import com.ecm.sigre.certificacion.dto.CertificadoResponse;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -18,6 +21,11 @@ import java.time.LocalDateTime;
  * @param fechaInicioCurso  fecha y hora de inicio del curso
  * @param fechaInscripcion  fecha y hora de la inscripcion
  * @param estado            estado de la inscripcion
+ * @param asistencia        fecha y hora de la lectura del QR, o null
+ * @param notaTeorica       nota teorica, o null si no ha sido calificado
+ * @param notaPractica      nota practica, o null
+ * @param notaDefinitiva    nota definitiva, o null
+ * @param certificado       certificado emitido, o null
  */
 public record InscripcionResponse(
         Long id,
@@ -29,7 +37,12 @@ public record InscripcionResponse(
         String lugarCurso,
         LocalDateTime fechaInicioCurso,
         LocalDateTime fechaInscripcion,
-        EstadoInscripcion estado
+        EstadoInscripcion estado,
+        LocalDateTime asistencia,
+        BigDecimal notaTeorica,
+        BigDecimal notaPractica,
+        BigDecimal notaDefinitiva,
+        CertificadoResponse certificado
 ) {
 
     /**
@@ -49,7 +62,12 @@ public record InscripcionResponse(
                 inscripcion.getCursoEvento().getLugar(),
                 inscripcion.getCursoEvento().getFechaInicio(),
                 inscripcion.getFechaInscripcion(),
-                inscripcion.getEstado()
+                inscripcion.getEstado(),
+                inscripcion.getAsistencia(),
+                inscripcion.getNotaTeorica(),
+                inscripcion.getNotaPractica(),
+                inscripcion.getNotaDefinitiva(),
+                inscripcion.getCertificado() == null ? null : CertificadoResponse.desde(inscripcion.getCertificado())
         );
     }
 }

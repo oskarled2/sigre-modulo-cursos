@@ -30,7 +30,7 @@ class SigreApplicationTests {
     @Test
     void contextoArrancaYCargaDatosIniciales() {
         assertEquals(4, rolRepositorio.count());
-        assertEquals(4, usuarioRepositorio.count());
+        assertEquals(6, usuarioRepositorio.count());
         assertEquals(1, instructorRepositorio.count());
     }
 }

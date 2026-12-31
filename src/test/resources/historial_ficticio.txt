@@ -1,0 +1,5 @@
+clave_origen	programa	numero_registro	consecutivo	tipo_documento	numero_documento	primer_nombre	segundo_nombre	primer_apellido	segundo_apellido	genero	pais_nacimiento	fecha_nacimiento	nivel_educativo	nivel	fecha_inicio	fecha_fin	empresa_clave	empresa	empleador	sector	cargo	area_trabajo	arl	entrenador	estado	observacion
+ALTURAS-3	ALTURAS	ECM90001	90001	CC	1000000901	PERSONA		FICTICIA	UNO	M		1990-01-01		ALT_REENTRENAMIENTO	2020-01-10	2020-01-10	EMPRESAFICTICIA	EMPRESA FICTICIA					SURA		VALIDA	
+ALTURAS-4	ALTURAS	ECM90002	90002	CC	1000000902	PERSONA		FICTICIA	DOS	M		1990-01-01		ALT_AUTORIZADO	2026-05-10	2026-05-01	EMPRESAFICTICIA	EMPRESA FICTICIA					SURA		POR_REVISAR	las fechas no cuadran entre si
+ALTURAS-5	ALTURAS	ECM90003	90003	CC																					ANULADA	
+CONFINADOS-3	CONFINADOS	ECM9001	9001	CC	1000000901	PERSONA		FICTICIA	UNO	M		1990-01-01		EC_VIGIA	2026-02-01	2026-02-01	EMPRESAFICTICIA	EMPRESA FICTICIA					SURA		VALIDA	

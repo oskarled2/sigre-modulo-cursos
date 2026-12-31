@@ -14,7 +14,7 @@
 
     <groupId>com.ecm.sigre</groupId>
     <artifactId>sigre-modulo-cursos</artifactId>
-    <version>1.0.0</version>
+    <version>1.2.0</version>
     <name>sigre-modulo-cursos</name>
     <description>SIGRE - Modulo de cursos/eventos e inscripciones con control de aforo (backend Spring Boot)</description>
 
@@ -38,10 +38,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
-        <!-- BCrypt para el hash de contrasenas de los datos de demostracion -->
+        <!-- Seguridad: inicio de sesion con JWT, permisos por rol y BCrypt -->
         <dependency>
-            <groupId>org.springframework.security</groupId>
-            <artifactId>spring-security-crypto</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
         <!-- Base de datos MySQL 8 (produccion) -->
         <dependency>
@@ -59,6 +59,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

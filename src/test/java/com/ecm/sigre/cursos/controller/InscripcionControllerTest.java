@@ -15,6 +15,7 @@ import com.ecm.sigre.cursos.service.InscripcionService;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ import java.util.List;
  * cancelacion, sin base de datos (el servicio se simula).
  */
 @WebMvcTest(InscripcionController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class InscripcionControllerTest {
 
     @Autowired
@@ -41,7 +43,7 @@ class InscripcionControllerTest {
     private InscripcionResponse construirRespuesta(EstadoInscripcion estado) {
         return new InscripcionResponse(7L, 3L, "Maria Perez", "maria.perez@correo.com", 10L,
                 "Trabajo en Alturas", "Pista de entrenamiento", LocalDateTime.now().plusDays(10),
-                LocalDateTime.now(), estado);
+                LocalDateTime.now(), estado, null, null, null, null, null);
     }
 
     @Test

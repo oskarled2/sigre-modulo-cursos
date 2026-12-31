@@ -29,7 +29,7 @@ El módulo se construyó a partir de los artefactos del proyecto:
 | Almacenamiento de datos | MySQL 8 (InnoDB) en producción; H2 en memoria para desarrollo y pruebas; acceso con JPA/Hibernate |
 | Construcción y dependencias | Maven |
 | Pruebas | JUnit 5, Mockito, MockMvc |
-| Seguridad | BCrypt (`spring-security-crypto`) para el hash de las contraseñas de los datos de demostración |
+| Seguridad | Spring Security con token JWT, permisos por rol y BCrypt para las contraseñas |
 | Control de versiones | Git (local) y GitHub (remoto), con Git Flow simplificado |
 
 ## 3. Estructura del proyecto
@@ -83,7 +83,6 @@ Se cargan los 4 roles y estos datos de demostración (contraseña de todos: `Sig
 | 3 | maria.perez@correo.com | ASISTENTE |
 | 4 | juan.gomez@correo.com | ASISTENTE |
 
-La consola de H2 queda en `http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:sigre_dev`, usuario `sa`, sin contraseña).
 
 ### Opción B: MySQL
 
@@ -99,6 +98,26 @@ mvn spring-boot:run
 
 La API queda en `http://localhost:8080/api`.
 
+### Opción C: MySQL con el historial real de E.C.M.
+
+Los Excel y los archivos depurados tienen datos personales (Ley 1581 de 2012): se guardan fuera del repositorio.
+
+1. Depurar los Excel (requiere Python y `openpyxl`). Deja `historial.tsv` y `por_revisar.csv` en la carpeta indicada:
+
+```bash
+python herramientas/depurar_historial.py <registro_alturas.xlsx> <registro_confinados.xlsx> ../datos_privados
+```
+
+2. Iniciar el backend con una base nueva, sin datos de demostración. El administrador solo se crea si no hay usuarios, y repetir la importación no duplica filas:
+
+```bash
+export DB_USER=root DB_PASSWORD=su_contraseña
+export SIGRE_JWT_SECRETO=texto_aleatorio_de_32_caracteres_o_mas
+export SIGRE_SALUD_LLAVE=llave_generada_una_sola_vez
+export SIGRE_ADMIN_CORREO=correo_del_administrador SIGRE_ADMIN_CLAVE=clave_de_12_caracteres_o_mas
+mvn spring-boot:run -Dspring-boot.run.arguments=--sigre.importar-historial=../datos_privados/historial.tsv
+```
+
 ### Ejecutar las pruebas
 
 ```bash
@@ -113,12 +132,55 @@ mvn test
 | GET | `/api/cursos` | Listar y buscar por `nombre`, `lugar`, `desde`, `hasta`, `estado` (HU-08) | 200 |
 | GET | `/api/cursos/{id}` | Detalle de un curso con su aforo disponible | 200, 404 |
 | PUT | `/api/cursos/{id}` | Editar un curso (HU-06) | 200, 400, 404, 409 |
+| PATCH | `/api/cursos/{id}/diploma` | Elegir el diseño del diploma: `ECM` o `AZUL` (solo administración) | 200, 400, 404 |
 | PATCH | `/api/cursos/{id}/cancelar` | Cancelar (deshabilitar) un curso | 200, 404 |
 | DELETE | `/api/cursos/{id}` | Eliminar un curso que no ha iniciado (HU-07) | 204, 404, 409 |
 | POST | `/api/cursos/{idCurso}/inscripciones` | Inscribirse a un curso con control de aforo (HU-09) | 201, 400, 404, 409 |
 | GET | `/api/cursos/{idCurso}/inscripciones` | Ver los asistentes inscritos (RF-05) | 200, 404 |
 | GET | `/api/usuarios/{idUsuario}/inscripciones` | Ver mis inscripciones (HU-11) | 200, 404 |
 | PATCH | `/api/inscripciones/{id}/cancelar` | Cancelar una inscripción y liberar el cupo (HU-10) | 200, 404, 409 |
+| GET | `/api/usuarios/{idUsuario}/arl` | Afiliación a ARL del usuario (RF-01) | 200, 404 |
+| POST | `/api/asistencias` | Registrar asistencia con el código QR `SIGRE-INS-{idInscripcion}-{idUsuario}` (RF-03) | 200, 400, 404, 409 |
+| POST | `/api/inscripciones/{id}/evaluacion` | Registrar notas teórica y práctica; si aprueba, emite el certificado | 200, 400, 404, 409, 422 |
+| GET | `/api/inscripciones/{id}/diploma` | Datos para imprimir el diploma (titular, su instructor y administración) | 200, 403, 404, 409 |
+| GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404, 429 |
+
+**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.
+
+| Método | Ruta | Descripción | Acceso |
+|---|---|---|---|
+| POST | `/api/auth/login` | `{ correo, clave }` → token de 8 horas, rol e `idInstructor` si la cuenta es de un instructor; 5 fallos bloquean el correo 15 minutos | Público |
+| POST | `/api/auth/clave` | `{ actual, nueva }` → cambia la clave propia, cierra las demás sesiones y entrega un token nuevo | Cualquier sesión |
+| GET | `/api/usuarios?rol=&buscar=&activo=&pagina=&tamano=` | Cuentas de participantes (`rol=ASISTENTE`) o instructores (`rol=INSTRUCTOR`) | Administrador, coordinador |
+| POST | `/api/usuarios` | Crear una cuenta. Los instructores llevan `licencia`; los participantes, opcionalmente, `arl`. Responde una clave temporal que solo se muestra esa vez | Administrador, coordinador |
+| PUT | `/api/usuarios/{id}` | Corregir los datos; el rol no cambia | Administrador, coordinador |
+| PATCH | `/api/usuarios/{id}/estado` | `{ activo }`; al desactivar se cierran sus sesiones | Administrador, coordinador |
+| POST | `/api/usuarios/{id}/clave-temporal` | Clave nueva para quien la olvidó | Administrador, coordinador |
+| POST | `/api/certificaciones/verificacion` | `{ numeroRegistro, numeroDocumento, programa }`; deben coincidir número y documento. `programa` es opcional y se pide (409) si el número existe en alturas y en confinados. Responde 429 si se supera el límite de consultas | Público |
+| GET | `/api/participantes?buscar=&pagina=&tamano=` | Directorio de personas certificadas | Administrador, coordinador |
+| GET | `/api/participantes/{id}/certificaciones` | Certificaciones de una persona | Administrador, coordinador |
+| GET | `/api/usuarios/{id}/certificaciones` | Mis certificaciones | El mismo usuario, administrador, coordinador |
+| GET | `/api/certificaciones?programa=&estado=&numero=` | Registro de certificaciones | Administrador, coordinador |
+| GET | `/api/certificaciones/{id}` | Datos para el diploma | Administrador, coordinador |
+| PATCH | `/api/certificaciones/{id}/estado` | Resolver una fila dudosa o anular: `{ estado, observacion }` | Administrador, coordinador |
+| GET, PUT | `/api/empresas`, `/api/empresas/{id}` | Consultar empresas y completar NIT y representante legal | Administrador, coordinador |
+
+**Ficha de inscripción** (formatos ECM-HSQ-FR06 y FR016). Entran el dueño de la inscripción, el administrador y el coordinador; el instructor no.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET, PUT | `/api/inscripciones/{id}/ficha` | Datos generales y lista de requisitos; nunca incluye datos de salud |
+| PUT | `/api/inscripciones/{id}/ficha/requisitos` | Marcar documentos recibidos (solo administrador y coordinador) |
+| GET | `/api/autorizacion-salud` | Texto y versión de la autorización que se debe mostrar |
+| GET, PUT | `/api/inscripciones/{id}/ficha/salud` | Datos de salud; exige `autoriza: true` y la versión vigente del texto. Si el personal transcribe un formato en papel, también `fechaFirma`. Corregir datos ya autorizados conserva la autorización original |
+| PUT | `/api/inscripciones/{id}/ficha/salud/consumo` | Declaración del día: `alcohol` y `sustancias` en las últimas 24 horas (409 si el participante ya declaró consumo) |
+| DELETE | `/api/inscripciones/{id}/ficha/salud` | Retirar la autorización: borra los datos de salud y conserva la ficha (409 si declaró consumo hace menos de 24 horas) |
+
+Los datos de salud se guardan cifrados con AES-256-GCM. La llave se genera **una sola vez** con `openssl rand -base64 32` y se define en `SIGRE_SALUD_LLAVE`:
+
+- Nunca va al repositorio ni en la misma copia de seguridad que la base de datos.
+- Hay que guardarla en un lugar seguro: **si se pierde, los datos de salud no se pueden recuperar**.
+- La aplicación no arranca sin ella, ni con una distinta a la que cifró los datos guardados. Con datos de demostración es opcional y se usa una temporal, así que los datos de salud no se pueden leer después de reiniciar.
 
 Ejemplo de cuerpo para crear o editar un curso:
 
@@ -129,10 +191,13 @@ Ejemplo de cuerpo para crear o editar un curso:
   "fechaInicio": "2027-03-01T08:00:00",
   "fechaFin": "2027-03-05T17:00:00",
   "lugar": "Pista de entrenamiento E.C.M.",
-  "cupoMaximo": 20,
-  "idInstructor": 1
+  "cupoMaximo": 15,
+  "idInstructor": 1,
+  "programa": "ALTURAS"
 }
 ```
+
+`programa` (`ALTURAS` o `CONFINADOS`) define los requisitos de la ficha. Es opcional: al crear se deduce del nombre y queda vacío si el curso no es de ninguno de los dos.
 
 Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 
@@ -144,11 +209,19 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 - **Buscar:** filtros opcionales por nombre, lugar, rango de fechas y estado; cada resultado incluye el cupo disponible (HU-08).
 - **Inscribirse:** solo usuarios activos con rol ASISTENTE; el curso debe estar programado y no haber iniciado; no se permite inscribirse dos veces (una inscripción cancelada se reactiva); y se verifica el aforo bajo **bloqueo pesimista** de la fila del curso (`PESSIMISTIC_WRITE`, equivalente a `SELECT ... FOR UPDATE`), de modo que las solicitudes simultáneas no superen el cupo (HU-09).
 - **Cancelar inscripción:** solo hasta 24 horas antes del inicio; el cupo se libera (HU-10).
+- **ARL (RF-01):** en los cursos de alturas, la ARL debe ser nivel V y cubrir todas las fechas del curso; si no, responde 422 con el motivo (nivel IV, cobertura vencida o sin ARL).
+- **Aforo por pista (RF-02):** el cupo máximo es de 15 personas.
+- **Asistencia con QR (RF-03):** solo mientras el curso está en curso y una sola vez por inscripción.
+- **Declaración de consumo:** quien declara haber consumido alcohol o sustancias no se admite en la capacitación durante 24 horas. Declarar que no hubo consumo solo sirve para ese mismo día. El instructor no puede registrar la asistencia sin la declaración del día y recibe el mismo mensaje en los dos casos (409), sin saber el motivo. Si alguien declara consumo después de ingresar, se anula su asistencia de ese día, salvo que ya tenga notas. Solo la administración corrige una declaración de consumo o recibe a quien no usa la aplicación.
+- **Evaluación:** notas de 0 a 10; nota definitiva = (teórica + práctica) / 2; aprueba con 7,0 o más; no se califica sin asistencia (422) ni dos veces (409).
+- **Certificados:** número consecutivo `CERT-TSA-AAAA-000000`, vigencia de 18 meses (12 el reentrenamiento) y hash SHA-256 de los datos certificados. Si alguien cambia un dato en la base de datos, la verificación lo marca como alterado. El formato firmado es el mismo del frontend (`contenidoFirmado`).
+- **Diplomas:** cada curso usa el diseño `ECM` o `AZUL`; se puede cambiar en cualquier momento y se aplica también a los diplomas ya emitidos. El NIT, las licencias y los demás datos de E.C.M. se definen por configuración (`sigre.diploma.nit`, `licencia`, `aprobacion`, `certificacion`, `representante`, `licencia-representante`, `correo`, `direccion`, `web`, `telefono`) y nunca se guardan en el repositorio. Para cargarlos desde un archivo externo: `SPRING_CONFIG_ADDITIONAL_LOCATION=file:/ruta/diploma.yml`. Lo que falte no se imprime.
+- **Hora:** la aplicación usa siempre la hora de Colombia, aunque el servidor esté en otra zona.
 - **Errores:** respuestas con formato `ProblemDetail` (RFC 7807), sin trazas internas del servidor.
 
 ### Alcance y trabajo posterior
 
-Este módulo no incluye, por pertenecer a otros módulos del backlog: registro y login con JWT/2FA (HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16), certificados (HU-17 en adelante), asistencia con QR ni el frontend en React (AA4). Mientras el módulo de autenticación no exista, el asistente se identifica en la inscripción con su `idUsuario`; después se tomará del token JWT.
+Este módulo no incluye, por pertenecer a otros módulos del backlog: registro de cuentas y segundo factor (parte de HU-01 a HU-04), notificaciones por correo (HU-12 a HU-14), reportes PDF/Excel (HU-15, HU-16) ni la generación del PDF del diploma, que hace el frontend. La asistencia con QR, las notas y los certificados se agregaron en la versión 1.1.0. El inicio de sesión con JWT y el registro histórico de certificaciones se agregaron en la versión 1.2.0.
 
 ## 7. Estándares de codificación aplicados
 

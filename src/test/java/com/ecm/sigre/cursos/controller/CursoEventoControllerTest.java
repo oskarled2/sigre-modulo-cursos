@@ -23,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpStatus;
@@ -37,6 +38,7 @@ import java.util.List;
  * (el servicio se simula).
  */
 @WebMvcTest(CursoEventoController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class CursoEventoControllerTest {
 
     private static final String RUTA_BASE = "/api/cursos";
@@ -53,14 +55,14 @@ class CursoEventoControllerTest {
     /** Solicitud valida con el cupo y la fecha de inicio indicados. */
     private CursoEventoRequest construirSolicitud(LocalDateTime inicio, int cupo) {
         return new CursoEventoRequest("Trabajo en Alturas", 40, inicio, inicio.plusDays(5),
-                "Pista de entrenamiento", cupo, 1L);
+                "Pista de entrenamiento", cupo, 1L, null, null);
     }
 
     /** Respuesta de ejemplo con id 10. */
     private CursoEventoResponse construirRespuesta() {
         LocalDateTime inicio = LocalDateTime.now().plusDays(10);
         return new CursoEventoResponse(10L, "Trabajo en Alturas", 40, inicio, inicio.plusDays(5),
-                "Pista de entrenamiento", 20, 5L, 15, EstadoCurso.PROGRAMADO, 1L, "Carlos Ortega");
+                "Pista de entrenamiento", 20, 5L, 15, EstadoCurso.PROGRAMADO, 1L, "Carlos Ortega", null, null);
     }
 
     @Test
@@ -70,10 +72,22 @@ class CursoEventoControllerTest {
         mockMvc.perform(post(RUTA_BASE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                construirSolicitud(LocalDateTime.now().plusDays(10), 20))))
+                                construirSolicitud(LocalDateTime.now().plusDays(10), 15))))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", Matchers.containsString("/api/cursos/10")))
                 .andExpect(jsonPath("$.aforoDisponible").value(15));
+    }
+
+    @Test
+    void postConMasDe15PersonasPorPistaDebeResponder400() throws Exception {
+        mockMvc.perform(post(RUTA_BASE)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                construirSolicitud(LocalDateTime.now().plusDays(10), 16))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores.cupoMaximo").value("El cupo maximo por pista es de 15 personas (RF-02)"));
+
+        verify(servicio, never()).crear(any(CursoEventoRequest.class));
     }
 
     @Test
@@ -93,7 +107,7 @@ class CursoEventoControllerTest {
         mockMvc.perform(post(RUTA_BASE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                construirSolicitud(LocalDateTime.now().minusDays(1), 20))))
+                                construirSolicitud(LocalDateTime.now().minusDays(1), 15))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.fechaInicio").exists());
     }

@@ -5,11 +5,13 @@ import com.ecm.sigre.common.exception.ReglaNegocioException;
 import com.ecm.sigre.cursos.dto.CursoEventoRequest;
 import com.ecm.sigre.cursos.dto.CursoEventoResponse;
 import com.ecm.sigre.cursos.model.CursoEvento;
+import com.ecm.sigre.cursos.model.DisenoDiploma;
 import com.ecm.sigre.cursos.model.EstadoCurso;
 import com.ecm.sigre.cursos.model.EstadoInscripcion;
 import com.ecm.sigre.cursos.repository.CursoEventoRepository;
 import com.ecm.sigre.cursos.repository.InscripcionRepository;
 import com.ecm.sigre.cursos.specification.CursoEventoEspecificaciones;
+import com.ecm.sigre.registro.model.ProgramaFormacion;
 import com.ecm.sigre.usuarios.model.Instructor;
 import com.ecm.sigre.usuarios.repository.InstructorRepository;
 import org.springframework.data.domain.Sort;
@@ -143,6 +145,20 @@ public class CursoEventoService {
     }
 
     /**
+     * Cambia el diseno del diploma. Se permite en cualquier estado porque no altera los datos certificados.
+     *
+     * @param id     identificador del curso
+     * @param diseno diseno elegido
+     * @return el curso actualizado
+     */
+    @Transactional
+    public CursoEventoResponse cambiarDisenoDiploma(Long id, DisenoDiploma diseno) {
+        CursoEvento curso = buscarPorId(id);
+        curso.setDisenoDiploma(diseno);
+        return construirRespuesta(cursoRepositorio.save(curso));
+    }
+
+    /**
      * Cancela (deshabilita) un curso para impedir nuevas inscripciones.
      *
      * @param id identificador del curso
@@ -188,6 +204,10 @@ public class CursoEventoService {
         Instructor instructor = instructorRepositorio.findById(idInstructor)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         String.format(MENSAJE_INSTRUCTOR_NO_ENCONTRADO, idInstructor)));
+        if (!instructor.getUsuario().isActivo()) {
+            throw new ReglaNegocioException(HttpStatus.CONFLICT,
+                    "La cuenta del instructor esta desactivada y no puede ser asignada a un curso");
+        }
         if (!instructor.validarLicencia()) {
             throw new ReglaNegocioException(HttpStatus.CONFLICT,
                     "El instructor tiene la licencia SST vencida y no puede ser asignado a un curso");
@@ -212,6 +232,15 @@ public class CursoEventoService {
         curso.setLugar(solicitud.lugar().trim());
         curso.setCupoMaximo(solicitud.cupoMaximo());
         curso.setInstructor(instructor);
+        if (solicitud.disenoDiploma() != null) {
+            curso.setDisenoDiploma(solicitud.disenoDiploma());
+        }
+        // Cambiar solo el nombre no cambia el programa ni los requisitos que ya se entregaron
+        if (solicitud.programa() != null) {
+            curso.setPrograma(solicitud.programa());
+        } else if (curso.getPrograma() == null) {
+            curso.setPrograma(ProgramaFormacion.deducir(curso.getNombre()));
+        }
     }
 
     /** Cuenta las inscripciones que ocupan cupo (todas menos las canceladas). */

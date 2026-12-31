@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -30,4 +33,23 @@ public interface CursoEventoRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CursoEvento c where c.id = :id")
     Optional<CursoEvento> buscarPorIdConBloqueo(@Param("id") Long id);
+
+    /** Indica si el curso esta a cargo del instructor con esa cuenta. */
+    boolean existsByIdAndInstructorUsuarioId(Long idCurso, Long idUsuarioInstructor);
+
+    /** Cantidad de cursos de un instructor. */
+    record CursosPorInstructor(Long idInstructor, Long cantidad) {
+    }
+
+    /** Cursos no cancelados que terminan despues del momento indicado. Omite a los instructores sin cursos. */
+    @Query("""
+            select new com.ecm.sigre.cursos.repository.CursoEventoRepository$CursosPorInstructor(
+                c.instructor.id, count(c))
+            from CursoEvento c
+            where c.instructor.id in :instructores and c.fechaFin >= :ahora
+              and c.estado <> com.ecm.sigre.cursos.model.EstadoCurso.CANCELADO
+            group by c.instructor.id
+            """)
+    List<CursosPorInstructor> contarSinTerminar(@Param("instructores") Collection<Long> instructores,
+                                                @Param("ahora") LocalDateTime ahora);
 }
