@@ -198,5 +198,27 @@ CREATE TABLE IF NOT EXISTS `ficha_salud` (
   CONSTRAINT `FKtbmeuhf45i99w3hyacfjfvbtd` FOREIGN KEY (`id_ficha`) REFERENCES `ficha_inscripcion` (`id_ficha`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- Solicitudes del enlace publico. datos_ficha se vacia al revisarlas.
+CREATE TABLE IF NOT EXISTS `preinscripcion` (
+  `id_preinscripcion` bigint NOT NULL AUTO_INCREMENT,
+  `apellido` varchar(100) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `datos_ficha` varchar(4000) DEFAULT NULL,
+  `estado` varchar(20) NOT NULL,
+  `fecha_revision` datetime(6) DEFAULT NULL,
+  `fecha_solicitud` datetime(6) NOT NULL,
+  `id_usuario_revision` bigint DEFAULT NULL,
+  `motivo_rechazo` varchar(300) DEFAULT NULL,
+  `nombre` varchar(100) NOT NULL,
+  `numero_documento` varchar(20) NOT NULL,
+  `telefono` varchar(20) NOT NULL,
+  `tipo_documento` varchar(10) NOT NULL,
+  `version_autorizacion` varchar(20) NOT NULL,
+  `id_curso` bigint NOT NULL,
+  PRIMARY KEY (`id_preinscripcion`),
+  KEY `ix_preinscripcion_estado` (`estado`),
+  CONSTRAINT `fk_preinscripcion_curso` FOREIGN KEY (`id_curso`) REFERENCES `curso_evento` (`id_curso`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Roles del sistema (la aplicacion tambien los crea al iniciar si no existen)
 INSERT IGNORE INTO rol (nombre_rol) VALUES ('ADMIN'), ('COORDINADOR'), ('INSTRUCTOR'), ('ASISTENTE');

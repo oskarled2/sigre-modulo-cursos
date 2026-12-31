@@ -72,6 +72,9 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/certificaciones/verificacion")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/certificados/*/verificacion").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/publico/cursos", "/api/publico/autorizacion-datos")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/publico/preinscripciones").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Con una clave temporal la sesion no tiene rol y solo llega hasta aqui
                         .requestMatchers(HttpMethod.POST, "/api/auth/clave").authenticated()

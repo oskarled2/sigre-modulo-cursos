@@ -85,7 +85,7 @@ public class CuentaService {
     @Transactional
     public ClaveTemporalResponse crear(CuentaRequest solicitud) {
         validar(solicitud);
-        String documento = documentoValido(solicitud);
+        String documento = documentoValido(solicitud.numeroDocumento());
         String correo = correo(solicitud);
         exigirSinRepetir(null, documento, correo, solicitud.licencia());
         String clave = GeneradorClave.nueva();
@@ -107,7 +107,7 @@ public class CuentaService {
             throw new ReglaNegocioException(HttpStatus.CONFLICT, "El rol de una cuenta no se puede cambiar");
         }
         validar(solicitud);
-        String documento = documentoValido(solicitud);
+        String documento = documentoValido(solicitud.numeroDocumento());
         String correo = correo(solicitud);
         exigirSinRepetir(id, documento, correo, solicitud.licencia());
         usuario.actualizarDatos(solicitud.tipoDocumento(), documento, solicitud.nombre().trim(),
@@ -117,6 +117,13 @@ public class CuentaService {
             guardarDetalle(usuario, solicitud);
             return responder(usuario);
         });
+    }
+
+    /** Registra o renueva la ARL sin cambiar los demas datos de la cuenta. */
+    @Transactional
+    public void registrarArl(Long id, ArlDatos arl) {
+        validar(arl);
+        guardarArl(buscarCuenta(id), arl);
     }
 
     /** Desactivar cierra las sesiones abiertas de la cuenta, tambien si despues se vuelve a activar. */
@@ -163,19 +170,23 @@ public class CuentaService {
             throw new ReglaNegocioException(HttpStatus.BAD_REQUEST,
                     "La licencia es solo para instructores y la ARL solo para participantes");
         }
-        if (s.arl() != null && s.arl().fin().isBefore(s.arl().inicio())) {
+        validar(s.arl());
+    }
+
+    private static void validar(ArlDatos arl) {
+        if (arl != null && arl.fin().isBefore(arl.inicio())) {
             throw new ReglaNegocioException(HttpStatus.BAD_REQUEST,
                     "La cobertura de la ARL no puede terminar antes de empezar");
         }
     }
 
     /** Sin puntos ni espacios, igual que en el registro historico, para que las certificaciones coincidan. */
-    private static String normalizarDocumento(String documento) {
+    public static String normalizarDocumento(String documento) {
         return documento.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 
-    private static String documentoValido(CuentaRequest solicitud) {
-        String documento = normalizarDocumento(solicitud.numeroDocumento());
+    public static String documentoValido(String numero) {
+        String documento = normalizarDocumento(numero);
         if (documento.isEmpty() || documento.length() > LARGO_DOCUMENTO) {
             throw new ReglaNegocioException(HttpStatus.BAD_REQUEST, "El numero de documento no es valido");
         }

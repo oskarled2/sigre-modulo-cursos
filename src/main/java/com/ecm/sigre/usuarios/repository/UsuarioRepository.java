@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -22,6 +24,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByCorreoIgnoreCase(String correo);
 
     Optional<Usuario> findByNumeroDocumento(String numeroDocumento);
+
+    List<Usuario> findByNumeroDocumentoIn(Collection<String> numerosDocumento);
 
     /** Cuenta que se va a cambiar. Bloquea su fila para que dos cambios simultaneos se hagan uno a uno. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

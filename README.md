@@ -146,7 +146,7 @@ mvn test
 | GET | `/api/certificados?buscar=&vigente=&pagina=&tamano=` | Certificados emitidos: la administración ve todos; el instructor, los de sus cursos | 200, 403 |
 | GET | `/api/certificados/{numero}/verificacion` | Verificación pública: existe, no fue alterado (SHA-256) y está vigente | 200, 404, 429 |
 
-**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login y las dos verificaciones. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.
+**Seguridad:** todas las rutas piden `Authorization: Bearer <token>`, salvo el login, las dos verificaciones y las de `/api/publico`. Sin token responden 401 y sin permiso, 403. Un asistente solo ve y cambia lo suyo, y un instructor solo entra a los cursos que tiene a cargo. El rol y el estado de la cuenta se revisan en cada petición: desactivar a alguien o cambiarle el rol tiene efecto inmediato. Las verificaciones públicas admiten 30 consultas por dirección IP y 10 fallos por documento cada 15 minutos; si se pasan, responden 429. Si el backend se publica detrás de un proxy, hay que definir `server.forward-headers-strategy=native` para que se cuente la IP real.
 
 | Método | Ruta | Descripción | Acceso |
 |---|---|---|---|
@@ -165,6 +165,17 @@ mvn test
 | GET | `/api/certificaciones/{id}` | Datos para el diploma | Administrador, coordinador |
 | PATCH | `/api/certificaciones/{id}/estado` | Resolver una fila dudosa o anular: `{ estado, observacion }` | Administrador, coordinador |
 | GET, PUT | `/api/empresas`, `/api/empresas/{id}` | Consultar empresas y completar NIT y representante legal | Administrador, coordinador |
+
+**Preinscripción por enlace.** La persona llena el formulario sin cuenta y la administración lo revisa.
+
+| Método | Ruta | Descripción | Acceso |
+|---|---|---|---|
+| GET | `/api/publico/cursos` | Cursos que reciben inscripciones | Público |
+| GET | `/api/publico/autorizacion-datos` | Texto y versión de la autorización de datos personales | Público |
+| POST | `/api/publico/preinscripciones` | Enviar la solicitud. Responde 204 sin datos, también si el documento ya estaba registrado; 429 si se pasa de 40 envíos por dirección IP en 15 minutos | Público |
+| GET | `/api/preinscripciones?estado=&buscar=&pagina=&tamano=` | Solicitudes `PENDIENTE` (por defecto), `APROBADA` o `RECHAZADA` | Administrador, coordinador |
+| POST | `/api/preinscripciones/{id}/aprobar` | `{ arl }` → crea la cuenta si hace falta, inscribe y llena la ficha. Los cursos de alturas exigen ARL nivel V | Administrador, coordinador |
+| POST | `/api/preinscripciones/{id}/rechazar` | `{ motivo }` | Administrador, coordinador |
 
 **Ficha de inscripción** (formatos ECM-HSQ-FR06 y FR016). Entran el dueño de la inscripción, el administrador y el coordinador; el instructor no.
 
@@ -209,6 +220,7 @@ Más ejemplos listos para ejecutar en `docs/peticiones.http`.
 - **Eliminar:** solo cursos que no han iniciado; se eliminan en cascada sus inscripciones, por la composición del diagrama de clases (HU-07).
 - **Buscar:** filtros opcionales por nombre, lugar, rango de fechas y estado; cada resultado incluye el cupo disponible (HU-08).
 - **Inscribirse:** solo usuarios activos con rol ASISTENTE; el curso debe estar programado y no haber iniciado; no se permite inscribirse dos veces (una inscripción cancelada se reactiva); y se verifica el aforo bajo **bloqueo pesimista** de la fila del curso (`PESSIMISTIC_WRITE`, equivalente a `SELECT ... FOR UPDATE`), de modo que las solicitudes simultáneas no superen el cupo (HU-09).
+- **Preinscripción:** no ocupa cupo hasta que se aprueba. Si la persona ya tenía cuenta, se usa esa y no se le cambian los datos. Al revisarla se borran los datos de la ficha guardados en la solicitud. El formulario no pide datos de salud.
 - **Cancelar inscripción:** solo hasta 24 horas antes del inicio; el cupo se libera (HU-10).
 - **ARL (RF-01):** en los cursos de alturas, la ARL debe ser nivel V y cubrir todas las fechas del curso; si no, responde 422 con el motivo (nivel IV, cobertura vencida o sin ARL).
 - **Aforo por pista (RF-02):** el cupo máximo es de 15 personas.
