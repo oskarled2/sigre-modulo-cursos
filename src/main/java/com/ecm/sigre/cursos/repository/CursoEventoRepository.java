@@ -1,6 +1,7 @@
 package com.ecm.sigre.cursos.repository;
 
 import com.ecm.sigre.cursos.model.CursoEvento;
+import com.ecm.sigre.cursos.model.EstadoCurso;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -33,6 +34,8 @@ public interface CursoEventoRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CursoEvento c where c.id = :id")
     Optional<CursoEvento> buscarPorIdConBloqueo(@Param("id") Long id);
+
+    List<CursoEvento> findByEstadoAndFechaInicioAfterOrderByFechaInicioAsc(EstadoCurso estado, LocalDateTime momento);
 
     /** Indica si el curso esta a cargo del instructor con esa cuenta. */
     boolean existsByIdAndInstructorUsuarioId(Long idCurso, Long idUsuarioInstructor);

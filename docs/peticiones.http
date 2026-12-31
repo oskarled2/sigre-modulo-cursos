@@ -127,5 +127,31 @@ Content-Type: application/json
 
 { "disenoDiploma": "AZUL" }
 
+### Preinscripcion por enlace (sin sesion): cursos abiertos y solicitud
+GET http://localhost:8080/api/publico/cursos
+
+###
+POST http://localhost:8080/api/publico/preinscripciones
+Content-Type: application/json
+
+{
+  "idCurso": 2, "tipoDocumento": "CC", "numeroDocumento": "1000000050", "nombre": "Ana", "apellido": "Ruiz",
+  "correo": "ana.ruiz@correo.com", "autoriza": true, "versionAutorizacion": "2026-12",
+  "datos": {
+    "fechaNacimiento": "1995-04-10", "telefono": "3000000000", "cargo": "Operaria", "nivelEducativo": "Bachiller",
+    "leeYEscribe": true, "regimen": "CONTRIBUTIVO", "arl": "ARL de ejemplo", "eps": "EPS de ejemplo",
+    "contactoEmergencia": "Luis Ruiz", "telefonoEmergencia": "3000000001"
+  }
+}
+
+### Revisar las preinscripciones (administracion). La respuesta trae la clave temporal si la cuenta es nueva
+GET http://localhost:8080/api/preinscripciones?estado=PENDIENTE
+
+###
+POST http://localhost:8080/api/preinscripciones/1/aprobar
+Content-Type: application/json
+
+{ "arl": { "nombre": "ARL de ejemplo", "nivelRiesgo": "V", "inicio": "2026-01-01", "fin": "2030-12-31" } }
+
 ### Certificados emitidos (administracion: todos; instructor: los de sus cursos)
 GET http://localhost:8080/api/certificados?buscar=alturas&vigente=true

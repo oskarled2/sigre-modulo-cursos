@@ -16,15 +16,19 @@ public class LimiteConsultaPublica {
 
     static final int CONSULTAS_POR_ORIGEN = 30;
     static final int FALLOS_POR_DOCUMENTO = 10;
+    /** Alcanza para que un grupo completo se preinscriba desde la misma red. */
+    static final int ENVIOS_POR_ORIGEN = 40;
     private static final int CAPACIDAD = 100_000;
     private static final Duration VENTANA = Duration.ofMinutes(15);
 
     private final ContadorIntentos origenes;
     private final ContadorIntentos documentos;
+    private final ContadorIntentos envios;
 
     public LimiteConsultaPublica(Clock reloj) {
         this.origenes = new ContadorIntentos(CONSULTAS_POR_ORIGEN, CAPACIDAD, VENTANA, reloj);
         this.documentos = new ContadorIntentos(FALLOS_POR_DOCUMENTO, CAPACIDAD, VENTANA, reloj);
+        this.envios = new ContadorIntentos(ENVIOS_POR_ORIGEN, CAPACIDAD, VENTANA, reloj);
     }
 
     /** Cuenta la consulta de una direccion IP y la rechaza si ya hizo demasiadas. */
@@ -50,10 +54,15 @@ public class LimiteConsultaPublica {
         }
     }
 
+    /** Cuenta un formulario enviado sin sesion desde una direccion IP. */
+    public void contarEnvio(String origen) {
+        exigir(envios, origen);
+    }
+
     private static void exigir(ContadorIntentos contador, String clave) {
         if (!contador.intentar(clave)) {
             throw new ReglaNegocioException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Demasiadas consultas. Espera 15 minutos");
+                    "Demasiados intentos. Espera 15 minutos");
         }
     }
 }
